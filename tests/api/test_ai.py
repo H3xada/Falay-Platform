@@ -16,8 +16,9 @@ class FakeModel:
     provider = "openai_compatible"
     model = "fake-model"
 
-    def __init__(self) -> None:
+    def __init__(self, skill_keys: list[str] | None = None) -> None:
         self.users: list[str] = []
+        self.skill_keys = ["S1"] if skill_keys is None else skill_keys
 
     def complete(self, system: str, user: str) -> str:
         self.users.append(user)
@@ -32,7 +33,7 @@ class FakeModel:
                 "assumptions": [],
                 "missing_information": ["Deadline"],
                 "clarification_questions": ["Who reviews it?"],
-                "skill_keys": ["S1"],
+                "skill_keys": self.skill_keys,
                 "unmatched_skills": [],
             }
         )
@@ -62,7 +63,7 @@ def test_configured_model_proposes_with_workspace_skills_only(app: Any, workspac
     admin, org = workspace()
     skill = admin.post(f"/organizations/{org}/skills", {"name": "Finance"}).json()
     model = FakeModel()
-    app.state.ai_model = model
+    app.state.ai_runtime.server_model = model
     status = admin.get(f"/organizations/{org}/ai/status").json()
     assert status == {"enabled": True, "provider": "openai_compatible", "model": "fake-model"}
     r = analyze(admin, org)
@@ -80,7 +81,7 @@ def test_configured_model_proposes_with_workspace_skills_only(app: Any, workspac
 def test_only_managers_can_analyze_and_other_workspaces_are_hidden(
     app: Any, workspace: Any, join: Any
 ) -> None:
-    app.state.ai_model = FakeModel()
+    app.state.ai_runtime.server_model = FakeModel()
     admin, org = workspace()
     employee = join(admin, org, "employee")
     manager = join(admin, org, "manager")
@@ -92,8 +93,8 @@ def test_only_managers_can_analyze_and_other_workspaces_are_hidden(
 
 
 def test_rate_limit_per_workspace(app: Any, workspace: Any) -> None:
-    app.state.ai_model = FakeModel()
-    app.state.ai_limiter = SlidingWindowLimiter(1, 60)
+    app.state.ai_runtime.server_model = FakeModel()
+    app.state.ai_runtime.limiter = SlidingWindowLimiter(1, 60)
     admin, org = workspace()
     assert analyze(admin, org).status_code == 200
     limited = analyze(admin, org)
@@ -122,5 +123,197 @@ def test_settings_require_a_model_and_valid_url() -> None:
         Settings(env="test", ai_provider="openai_compatible", ai_model="m")
     with pytest.raises(ValidationError):
         Settings(env="test", ai_provider="anthropic", ai_model="m", ai_base_url="ftp://x")
-    ok = Settings(env="test", ai_provider="anthropic", ai_model="m", ai_api_key="secret")
-    assert "secret" not in repr(ok)
+    ok = Settings(
+        env="test", ai_provider="anthropic", ai_model="m", ai_api_key="sk-zz-very-private"
+    )
+    assert "sk-zz-very-private" not in repr(ok)
+
+
+# --- Workspace AI settings (ADR-021) ---------------------------------------------------
+
+
+class Recorder:
+    """Model factory that records the config it receives and answers like a real model."""
+
+    def __init__(self) -> None:
+        self.configs: list[Any] = []
+
+    def __call__(self, config: Any) -> Any:
+        self.configs.append(config)
+        model = FakeModel(skill_keys=[])
+        model.model = config.model
+        return model
+
+
+@pytest.fixture
+def recorder(app: Any) -> Recorder:
+    from backend.modules.ai_intelligence.public import load_secret_box
+
+    rec = Recorder()
+    app.state.ai_runtime.model_factory = rec
+    app.state.ai_runtime.secret_box = load_secret_box(
+        "test-secret",
+        production=False,
+        data_dir=None,  # type: ignore[arg-type]
+    )
+    return rec
+
+
+CUSTOM = {
+    "mode": "custom",
+    "protocol": "openai_compatible",
+    "preset": "openai",
+    "base_url": "https://api.openai.com/v1",
+    "model": "gpt-test",
+    "api_key": "sk-workspace-secret",
+}
+
+
+def settings_url(org: str) -> str:
+    return f"/organizations/{org}/ai/settings"
+
+
+def put(user: Any, org: str, body: dict[str, Any]) -> Any:
+    return user.client.put(f"/api/v1{settings_url(org)}", json=body, headers=user._headers(None))
+
+
+def test_defaults_follow_the_server_and_only_admins_manage(
+    workspace: Any, join: Any, recorder: Recorder
+) -> None:
+    admin, org = workspace()
+    body = admin.get(settings_url(org)).json()
+    assert body["mode"] == "server"
+    assert body["has_api_key"] is False
+    assert body["server_default_available"] is False
+    assert body["can_store_keys"] is True
+    manager = join(admin, org, "manager")
+    assert manager.get(settings_url(org)).status_code == 403
+    assert put(manager, org, CUSTOM).status_code == 403
+    assert manager.post(f"{settings_url(org)}/test", CUSTOM).status_code == 403
+
+
+def test_custom_settings_are_used_and_the_key_is_never_returned(
+    app: Any, workspace: Any, join: Any, recorder: Recorder, migrated_engine: Any
+) -> None:
+    admin, org = workspace()
+    saved = put(admin, org, CUSTOM)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["has_api_key"] is True
+    assert "sk-workspace-secret" not in saved.text
+    assert "sk-workspace-secret" not in admin.get(settings_url(org)).text
+    from sqlalchemy import text
+
+    with migrated_engine.connect() as conn:
+        stored = conn.execute(text("SELECT api_key_ciphertext FROM workspace_ai_settings")).scalar()
+    assert stored and "sk-workspace-secret" not in stored
+
+    manager = join(admin, org, "manager")
+    status = manager.get(f"/organizations/{org}/ai/status").json()
+    assert status == {"enabled": True, "provider": "openai_compatible", "model": "gpt-test"}
+    assert analyze(manager, org).json()["mode"] == "ai_assisted"
+    config = recorder.configs[-1]
+    assert (config.base_url, config.api_key, config.model) == (
+        "https://api.openai.com/v1",
+        "sk-workspace-secret",
+        "gpt-test",
+    )
+
+    # Saving without api_key keeps it; clear_api_key removes it.
+    kept = put(admin, org, {k: v for k, v in CUSTOM.items() if k != "api_key"})
+    assert kept.json()["has_api_key"] is True
+    cleared = put(admin, org, {**CUSTOM, "api_key": None, "clear_api_key": True})
+    assert cleared.json()["has_api_key"] is False
+
+    # Another workspace is unaffected.
+    other_admin, other_org = workspace("Other")
+    assert other_admin.get(f"/organizations/{other_org}/ai/status").json()["enabled"] is False
+
+
+def test_turning_ai_off_is_an_explicit_fallback(
+    workspace: Any, recorder: Recorder, app: Any
+) -> None:
+    app.state.ai_runtime.server_model = FakeModel()
+    admin, org = workspace()
+    assert put(admin, org, {"mode": "off"}).status_code == 200
+    body = analyze(admin, org).json()
+    assert body["mode"] == "deterministic_fallback"
+    assert body["fallback_reason"] == "disabled"
+    assert admin.get(f"/organizations/{org}/ai/status").json()["enabled"] is False
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ({**CUSTOM, "model": None}, "Enter the model name"),
+        ({**CUSTOM, "base_url": None}, "Enter the service address (base URL)"),
+        ({**CUSTOM, "base_url": "file:///etc/passwd"}, "plain http"),
+        ({**CUSTOM, "base_url": "https://user:pw@example.com/v1"}, "plain http"),
+        ({"mode": "server"}, "no default AI"),
+    ],
+)
+def test_invalid_settings_are_rejected(
+    workspace: Any, recorder: Recorder, body: dict[str, Any], message: str
+) -> None:
+    admin, org = workspace()
+    r = put(admin, org, body)
+    assert r.status_code == 400
+    assert message in r.json()["error"]["message"]
+
+
+def test_private_addresses_can_be_forbidden(app: Any, workspace: Any, recorder: Recorder) -> None:
+    app.state.ai_runtime.allow_private_network = False
+    admin, org = workspace()
+    for url in ("http://127.0.0.1:11434/v1", "http://localhost:11434/v1", "http://169.254.169.254"):
+        r = put(admin, org, {**CUSTOM, "base_url": url})
+        assert r.status_code == 400, url
+        assert "private or local" in r.json()["error"]["message"]
+    app.state.ai_runtime.allow_private_network = True
+    assert put(admin, org, {**CUSTOM, "base_url": "http://localhost:11434/v1"}).status_code == 200
+    # Turning AI off never fails because of a saved address the server now refuses.
+    app.state.ai_runtime.allow_private_network = False
+    off = {"mode": "off", "protocol": "openai_compatible", "base_url": "http://localhost:11434/v1"}
+    assert put(admin, org, off).status_code == 200
+
+
+def test_anthropic_gets_a_default_address(workspace: Any, recorder: Recorder) -> None:
+    admin, org = workspace()
+    body = {"mode": "custom", "protocol": "anthropic", "model": "claude-x", "api_key": "k"}
+    assert put(admin, org, body).json()["base_url"] == "https://api.anthropic.com"
+
+
+def test_keys_need_a_server_secret(app: Any, workspace: Any, recorder: Recorder) -> None:
+    app.state.ai_runtime.secret_box = None
+    admin, org = workspace()
+    r = put(admin, org, CUSTOM)
+    assert r.status_code == 503
+    assert "ZORVAK_SECRET_KEY" in r.json()["error"]["message"]
+    no_key = {k: v for k, v in CUSTOM.items() if k != "api_key"}
+    assert put(admin, org, no_key).status_code == 200  # e.g. a local model without a key
+
+
+def test_connection_test_uses_the_draft_without_saving(workspace: Any, recorder: Recorder) -> None:
+    admin, org = workspace()
+    r = admin.post(f"{settings_url(org)}/test", {**CUSTOM, "api_key": "sk-draft"})
+    assert r.status_code == 200, r.text
+    assert r.json()["ok"] is True
+    assert r.json()["model"] == "gpt-test"
+    assert recorder.configs[-1].api_key == "sk-draft"
+    assert admin.get(settings_url(org)).json()["mode"] == "server"  # nothing saved
+    off = admin.post(f"{settings_url(org)}/test", {"mode": "off"}).json()
+    assert off == {"ok": False, "reason": "disabled", "duration_ms": None, "model": None}
+
+
+def test_a_key_from_another_server_secret_falls_back(
+    app: Any, workspace: Any, recorder: Recorder
+) -> None:
+    from backend.modules.ai_intelligence.public import load_secret_box
+
+    admin, org = workspace()
+    put(admin, org, CUSTOM)
+    app.state.ai_runtime.secret_box = load_secret_box(
+        "rotated-secret",
+        production=False,
+        data_dir=None,  # type: ignore[arg-type]
+    )
+    body = analyze(admin, org).json()
+    assert body["fallback_reason"] == "unavailable"

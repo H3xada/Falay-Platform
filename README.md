@@ -52,7 +52,11 @@ docker compose up --build
 
 ## AI task analysis (optional, any provider)
 
-AI is off by default. To turn it on, set these in `.env` (or the Compose environment) and restart the API:
+AI is off by default. **Each workspace admin can set it up in the app: Settings → AI assistant.** Pick a service (OpenAI, Anthropic, Google Gemini, Mistral, Groq, DeepSeek, OpenRouter, Ollama, LM Studio, or any other OpenAI-compatible server), enter the model name and API key, press **Test connection**, then **Save**. Keys are stored encrypted and are never shown again.
+
+For saved keys the server needs `ZORVAK_SECRET_KEY` in production (any long random value; keep it stable). AI services on private or local addresses (for example Ollama on the same server) are refused in production unless you set `ZORVAK_AI_ALLOW_PRIVATE_NETWORK=true`.
+
+Optionally, the person running the server can also set a server-wide default that workspaces can choose ("This server's AI"). Set these in `.env` (or the Compose environment) and restart the API:
 
 ```bash
 ZORVAK_AI_PROVIDER=openai_compatible     # or: anthropic

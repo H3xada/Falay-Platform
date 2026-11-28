@@ -78,12 +78,13 @@ def analyze_task(
     skills: list[SkillRef],
     locale: Locale,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    no_model_reason: FallbackReason = "unconfigured",
 ) -> TaskAnalysis:
     now = clock()
     if model is None:
         return TaskAnalysis(
             mode="deterministic_fallback",
-            fallback_reason="unconfigured",
+            fallback_reason=no_model_reason,
             locale=locale,
             created_at=now,
         )

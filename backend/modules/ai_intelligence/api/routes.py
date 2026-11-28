@@ -1,20 +1,39 @@
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from backend.modules.ai_intelligence.application.analyze import analyze_task
-from backend.modules.ai_intelligence.domain.analysis import Locale, SkillRef, TaskAnalysis
-from backend.modules.ai_intelligence.ports.provider import TextModel
+from backend.modules.ai_intelligence.domain.analysis import (
+    FallbackReason,
+    Locale,
+    SkillRef,
+    TaskAnalysis,
+)
+from backend.modules.ai_intelligence.domain.settings import (
+    Preset,
+    Protocol,
+    SettingsMode,
+    WorkspaceAISettings,
+)
+from backend.modules.ai_intelligence.infrastructure.providers import ANTHROPIC_DEFAULT_URL
+from backend.modules.ai_intelligence.infrastructure.runtime import AIRuntime
+from backend.modules.ai_intelligence.infrastructure.settings_store import SqlAISettingsStore
+from backend.modules.ai_intelligence.infrastructure.url_guard import (
+    PrivateAddressError,
+    UnsafeUrlError,
+    check_url,
+)
 from backend.modules.employees.public import list_skills
-from backend.modules.organizations.public import OrgAccess, require_people_manager
+from backend.modules.organizations.public import Access, OrgAccess, Role, require_people_manager
 from backend.shared.contracts.errors import DomainError, ErrorCode
-from backend.shared.infrastructure.rate_limit import SlidingWindowLimiter
 from backend.shared.infrastructure.web import DbSession
 
 router = APIRouter(prefix="/organizations/{org_id}/ai", tags=["ai"])
 
-ANALYSES_PER_MINUTE = 20
+TEST_TITLE = "Write a short welcome note for a new team member"
+TEST_DESCRIPTION = "Two paragraphs: who we are and what their first week looks like."
 
 
 class AIStatus(BaseModel):
@@ -30,25 +49,192 @@ class TaskAnalysisRequest(BaseModel):
     locale: Locale = "en"
 
 
-def _model(request: Request) -> TextModel | None:
-    model: TextModel | None = getattr(request.app.state, "ai_model", None)
-    return model
+class AISettingsOut(BaseModel):
+    mode: SettingsMode
+    protocol: Protocol | None
+    preset: Preset | None
+    base_url: str | None
+    model: str | None
+    has_api_key: bool
+    server_default_available: bool
+    server_provider: str | None
+    server_model: str | None
+    private_network_allowed: bool
+    can_store_keys: bool
+    updated_at: datetime | None
 
 
-def _limiter(request: Request) -> SlidingWindowLimiter:
-    limiter: SlidingWindowLimiter | None = getattr(request.app.state, "ai_limiter", None)
-    if limiter is None:
-        limiter = SlidingWindowLimiter(ANALYSES_PER_MINUTE, 60)
-        request.app.state.ai_limiter = limiter
-    return limiter
+Text200 = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class AISettingsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mode: SettingsMode
+    protocol: Protocol | None = None
+    preset: Preset | None = None
+    base_url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
+    model: Text200 | None = None
+    # Write-only. Omit to keep the saved key; send clear_api_key to remove it.
+    api_key: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+        | None
+    ) = None
+    clear_api_key: bool = False
+
+
+class AITestResult(BaseModel):
+    ok: bool
+    reason: FallbackReason | None
+    duration_ms: int | None
+    model: str | None
+
+
+def runtime(request: Request) -> AIRuntime:
+    value: AIRuntime | None = getattr(request.app.state, "ai_runtime", None)
+    if value is None:
+        value = AIRuntime()
+        request.app.state.ai_runtime = value
+    return value
+
+
+def _require_admin(access: Access) -> None:
+    if access.role != Role.ADMIN:
+        raise DomainError(ErrorCode.FORBIDDEN, "Only workspace admins can manage AI settings")
+
+
+def _settings_out(settings: WorkspaceAISettings, rt: AIRuntime) -> AISettingsOut:
+    server = rt.server_model
+    return AISettingsOut(
+        mode=settings.mode,
+        protocol=settings.protocol,
+        preset=settings.preset,
+        base_url=settings.base_url,
+        model=settings.model,
+        has_api_key=settings.api_key_ciphertext is not None,
+        server_default_available=server is not None,
+        server_provider=server.provider if server else None,
+        server_model=server.model if server else None,
+        private_network_allowed=rt.allow_private_network,
+        can_store_keys=rt.secret_box is not None,
+        updated_at=settings.updated_at,
+    )
+
+
+def _apply(current: WorkspaceAISettings, body: AISettingsIn, rt: AIRuntime) -> WorkspaceAISettings:
+    """Validate a change and return the new settings (key encrypted). Raises DomainError."""
+    base_url = body.base_url or None
+    if body.mode == "custom":
+        if body.protocol is None or not body.model:
+            raise DomainError(ErrorCode.VALIDATION_ERROR, "Enter the model name")
+        if body.protocol == "anthropic" and base_url is None:
+            base_url = ANTHROPIC_DEFAULT_URL
+        if base_url is None:
+            raise DomainError(ErrorCode.VALIDATION_ERROR, "Enter the service address (base URL)")
+    if base_url is not None and body.mode == "custom":
+        try:
+            check_url(base_url, allow_private=rt.allow_private_network)
+        except PrivateAddressError as exc:
+            raise DomainError(
+                ErrorCode.VALIDATION_ERROR,
+                "This server does not allow AI services on private or local network addresses",
+            ) from exc
+        except UnsafeUrlError as exc:
+            raise DomainError(
+                ErrorCode.VALIDATION_ERROR,
+                "The service address must be a plain http:// or https:// address",
+            ) from exc
+    if body.mode == "server" and rt.server_model is None:
+        raise DomainError(
+            ErrorCode.VALIDATION_ERROR,
+            "This server has no default AI set up. Choose another option.",
+        )
+    ciphertext = None if body.clear_api_key else current.api_key_ciphertext
+    if body.api_key is not None:
+        if rt.secret_box is None:
+            raise DomainError(
+                ErrorCode.SERVICE_UNAVAILABLE,
+                "This server cannot store API keys until ZORVAK_SECRET_KEY is set",
+            )
+        ciphertext = rt.secret_box.encrypt(body.api_key)
+    return WorkspaceAISettings(
+        organization_id=current.organization_id,
+        mode=body.mode,
+        protocol=body.protocol,
+        preset=body.preset,
+        base_url=base_url,
+        model=body.model,
+        api_key_ciphertext=ciphertext,
+        updated_at=current.updated_at,
+        updated_by=current.updated_by,
+    )
+
+
+def _check_rate(rt: AIRuntime, access: Access) -> None:
+    key = f"ai:{access.scope.organization_id}"
+    if rt.limiter.is_limited(key):
+        raise DomainError(
+            ErrorCode.RATE_LIMITED, "Too many AI requests. Please wait a minute and try again."
+        )
+    rt.limiter.hit(key)
 
 
 @router.get("/status", response_model=AIStatus, operation_id="getAiStatus")
-def get_status(access: OrgAccess, request: Request) -> AIStatus:
-    model = _model(request)
+def get_status(access: OrgAccess, db: DbSession, request: Request) -> AIStatus:
+    rt = runtime(request)
+    model, _ = rt.model_for(SqlAISettingsStore(db).get(access.scope.organization_id))
     if model is None:
         return AIStatus(enabled=False, provider=None, model=None)
     return AIStatus(enabled=True, provider=model.provider, model=model.model)
+
+
+@router.get("/settings", response_model=AISettingsOut, operation_id="getAiSettings")
+def get_settings(access: OrgAccess, db: DbSession, request: Request) -> AISettingsOut:
+    _require_admin(access)
+    settings = SqlAISettingsStore(db).get(access.scope.organization_id)
+    return _settings_out(settings, runtime(request))
+
+
+@router.put("/settings", response_model=AISettingsOut, operation_id="saveAiSettings")
+def save_settings(
+    body: AISettingsIn, access: OrgAccess, db: DbSession, request: Request
+) -> AISettingsOut:
+    _require_admin(access)
+    rt = runtime(request)
+    store = SqlAISettingsStore(db)
+    saved = store.save(
+        _apply(store.get(access.scope.organization_id), body, rt), access.membership_id
+    )
+    db.commit()
+    return _settings_out(saved, rt)
+
+
+@router.post("/settings/test", response_model=AITestResult, operation_id="testAiSettings")
+def test_settings(
+    body: AISettingsIn, access: OrgAccess, db: DbSession, request: Request
+) -> AITestResult:
+    """Run one fixed, fictional analysis with the draft settings. Nothing is saved."""
+    _require_admin(access)
+    rt = runtime(request)
+    current = SqlAISettingsStore(db).get(access.scope.organization_id)
+    db.rollback()
+    draft = _apply(current, body.model_copy(update={"api_key": None}), rt)
+    model, reason = rt.model_for(draft, api_key=body.api_key)
+    if model is not None:
+        _check_rate(rt, access)
+    result = analyze_task(
+        model,
+        title=TEST_TITLE,
+        description=TEST_DESCRIPTION,
+        skills=[],
+        locale="en",
+        no_model_reason=reason,
+    )
+    return AITestResult(
+        ok=result.mode == "ai_assisted",
+        reason=result.fallback_reason,
+        duration_ms=result.duration_ms,
+        model=result.model,
+    )
 
 
 @router.post("/task-analysis", response_model=TaskAnalysis, operation_id="analyzeTask")
@@ -57,19 +243,27 @@ def analyze(
 ) -> TaskAnalysis:
     """Propose a structured analysis of a task draft. Nothing is saved or applied."""
     require_people_manager(access)
-    model = _model(request)
+    rt = runtime(request)
+    model, reason = rt.model_for(SqlAISettingsStore(db).get(access.scope.organization_id))
     skills = [SkillRef(id=s.id, name=s.name) for s in list_skills(db, access.scope)]
     db.rollback()  # never hold a database transaction open during a model call
     if model is not None:
-        limiter, key = _limiter(request), f"ai:{access.scope.organization_id}"
-        if limiter.is_limited(key):
-            raise DomainError(
-                ErrorCode.RATE_LIMITED, "Too many AI requests. Please wait a minute and try again."
-            )
-        limiter.hit(key)
+        _check_rate(rt, access)
     return analyze_task(
-        model, title=body.title, description=body.description, skills=skills, locale=body.locale
+        model,
+        title=body.title,
+        description=body.description,
+        skills=skills,
+        locale=body.locale,
+        no_model_reason=reason,
     )
 
 
-__all__ = ["AIStatus", "TaskAnalysisRequest", "router"]
+__all__ = [
+    "AISettingsIn",
+    "AISettingsOut",
+    "AIStatus",
+    "AITestResult",
+    "TaskAnalysisRequest",
+    "router",
+]

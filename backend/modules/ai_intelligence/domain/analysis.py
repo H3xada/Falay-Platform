@@ -30,7 +30,7 @@ MAX_EFFORT_HOURS = Decimal(2000)
 
 Locale = Literal["en", "ar"]
 Mode = Literal["ai_assisted", "deterministic_fallback"]
-FallbackReason = Literal["unconfigured", "unavailable", "timed_out", "invalid_output"]
+FallbackReason = Literal["unconfigured", "disabled", "unavailable", "timed_out", "invalid_output"]
 Complexity = Literal["low", "medium", "high"]
 
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]

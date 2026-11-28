@@ -4,6 +4,7 @@ This assembly wires module routers under ``/api/v1``. Business rules live in
 ``backend.modules``; nothing here computes workload or recommendations.
 """
 
+import pathlib
 from datetime import timedelta
 
 from fastapi import FastAPI
@@ -24,6 +25,7 @@ from zorvak_api.settings import Settings, get_settings
 
 API_PREFIX = "/api/v1"
 API_VERSION = "0.1.0"
+DATA_DIR = pathlib.Path(__file__).resolve().parents[3] / ".data"
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -62,14 +64,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_registration=settings.allow_registration,
     )
 
-    app.state.ai_model = ai.build_model(
-        ai.AIConfig(
-            provider=settings.ai_provider,
-            base_url=settings.ai_base_url,
-            api_key=settings.ai_api_key.get_secret_value() if settings.ai_api_key else None,
-            model=settings.ai_model,
-            timeout_seconds=settings.ai_timeout_seconds,
-        )
+    app.state.ai_runtime = ai.AIRuntime(
+        server_model=ai.build_model(
+            ai.AIConfig(
+                provider=settings.ai_provider,
+                base_url=settings.ai_base_url,
+                api_key=settings.ai_api_key.get_secret_value() if settings.ai_api_key else None,
+                model=settings.ai_model,
+                timeout_seconds=settings.ai_timeout_seconds,
+            )
+        ),
+        secret_box=ai.load_secret_box(
+            settings.secret_key.get_secret_value() if settings.secret_key else None,
+            production=settings.env == "production",
+            data_dir=DATA_DIR,
+        ),
+        allow_private_network=settings.ai_private_network_allowed,
+        timeout_seconds=settings.ai_timeout_seconds,
     )
 
     app.include_router(system.router, prefix=API_PREFIX)

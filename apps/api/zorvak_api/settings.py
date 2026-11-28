@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     ai_api_key: SecretStr | None = None
     ai_model: str | None = None
     ai_timeout_seconds: float = Field(default=30.0, ge=1, le=300)
+    # Workspace admins may set AI services on private/local addresses (e.g. Ollama on this
+    # server). Default: allowed outside production, refused in production (ADR-021).
+    ai_allow_private_network: bool | None = None
+    # Encrypts workspace AI API keys at rest. Required in production to store keys.
+    secret_key: SecretStr | None = None
     database_url: str | None = None
     enable_api_docs: bool | None = None
     session_ttl_hours: int = Field(default=12, ge=1, le=24 * 30)
@@ -33,6 +38,12 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def ai_private_network_allowed(self) -> bool:
+        if self.ai_allow_private_network is not None:
+            return self.ai_allow_private_network
+        return self.env != "production"
 
     @property
     def api_docs_enabled(self) -> bool:

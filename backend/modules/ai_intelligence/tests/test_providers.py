@@ -17,6 +17,12 @@ from backend.modules.ai_intelligence.infrastructure.providers import (
     OpenAICompatibleModel,
     build_model,
 )
+from backend.modules.ai_intelligence.infrastructure.secrets import SecretBox, load_secret_box
+from backend.modules.ai_intelligence.infrastructure.url_guard import (
+    PrivateAddressError,
+    UnsafeUrlError,
+    check_url,
+)
 from backend.modules.ai_intelligence.ports.provider import (
     ProviderTimeoutError,
     ProviderUnavailableError,
@@ -43,6 +49,8 @@ class FakeServer:
                 data = json.dumps(payload).encode()
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
+                if status in (301, 302, 307, 308):
+                    self.send_header("Location", fake.url + "/elsewhere")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
@@ -163,3 +171,51 @@ def test_unreachable_provider_is_unavailable() -> None:
     )
     with pytest.raises(ProviderUnavailableError):
         model.complete("s", "u")
+
+
+def test_redirects_are_never_followed(server: FakeServer) -> None:
+    server.reply = lambda body, headers: (307, {})
+    with pytest.raises(ProviderUnavailableError):
+        openai(server).complete("s", "u")
+    assert [path for path, _, _ in server.requests] == ["/v1/chat/completions"]
+
+
+def test_private_addresses_are_refused_before_any_request(server: FakeServer) -> None:
+    server.reply = lambda body, headers: (200, {"choices": [{"message": {"content": "x"}}]})
+    with pytest.raises(ProviderUnavailableError):
+        openai(server, allow_private_network=False).complete("s", "u")
+    assert server.requests == []
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["http://10.0.0.5/v1", "http://192.168.1.2", "http://[::1]:8080", "http://169.254.169.254"],
+)
+def test_url_guard_private_ranges(url: str) -> None:
+    with pytest.raises(PrivateAddressError):
+        check_url(url, allow_private=False)
+    check_url(url, allow_private=True)
+
+
+@pytest.mark.parametrize("url", ["ftp://x", "file:///etc/passwd", "http://u:p@x.test", "x"])
+def test_url_guard_rejects_odd_urls(url: str) -> None:
+    with pytest.raises(UnsafeUrlError):
+        check_url(url, allow_private=True)
+
+
+def test_secret_box_round_trip_and_wrong_secret() -> None:
+    box = SecretBox("one")
+    token = box.encrypt("sk-abc")
+    assert "sk-abc" not in token
+    assert box.decrypt(token) == "sk-abc"
+    assert SecretBox("two").decrypt(token) is None
+    assert box.decrypt("garbage") is None
+
+
+def test_secret_box_loading(tmp_path: Any) -> None:
+    assert load_secret_box(None, production=True, data_dir=tmp_path) is None
+    first = load_secret_box(None, production=False, data_dir=tmp_path)
+    again = load_secret_box(None, production=False, data_dir=tmp_path)
+    assert first is not None and again is not None
+    assert again.decrypt(first.encrypt("k")) == "k"  # stable across restarts
+    assert load_secret_box("env-secret", production=True, data_dir=tmp_path) is not None

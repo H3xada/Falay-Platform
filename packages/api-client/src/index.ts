@@ -35,6 +35,9 @@ export type TaskStatus = Schemas["TaskStatus"];
 export type Priority = Schemas["Priority"];
 export type TaskAnalysis = Schemas["TaskAnalysis"];
 export type AIStatus = Schemas["AIStatus"];
+export type AISettings = Schemas["AISettingsOut"];
+export type AISettingsInput = Schemas["AISettingsIn"];
+export type AITestResult = Schemas["AITestResult"];
 
 export interface ClientOptions {
   baseUrl: string;

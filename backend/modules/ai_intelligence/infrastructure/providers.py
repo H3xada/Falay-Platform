@@ -17,6 +17,7 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from backend.modules.ai_intelligence.infrastructure.url_guard import UnsafeUrlError, check_url
 from backend.modules.ai_intelligence.ports.provider import (
     ProviderTimeoutError,
     ProviderUnavailableError,
@@ -38,11 +39,32 @@ class AIConfig:
     model: str | None = None
     timeout_seconds: float = 30.0
     max_output_tokens: int = 1200
+    # False for workspace-supplied addresses on deployments that forbid private networks.
+    allow_private_network: bool = True
 
 
-def _post_json(url: str, headers: dict[str, str], body: dict[str, Any], timeout: float) -> Any:
-    if not url.startswith(("http://", "https://")):
-        raise ProviderUnavailableError("base URL must use http or https")
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Never follow redirects: a redirect could point a request at an internal address."""
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def _post_json(
+    url: str,
+    headers: dict[str, str],
+    body: dict[str, Any],
+    timeout: float,
+    allow_private: bool = True,
+) -> Any:
+    try:
+        check_url(url, allow_private=allow_private)
+    except UnsafeUrlError as exc:
+        log.warning("AI provider address rejected: %s", type(exc).__name__)
+        raise ProviderUnavailableError("address not allowed") from exc
     request = urllib.request.Request(  # noqa: S310 - scheme checked above
         url,
         data=json.dumps(body).encode(),
@@ -50,7 +72,7 @@ def _post_json(url: str, headers: dict[str, str], body: dict[str, Any], timeout:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
+        with _OPENER.open(request, timeout=timeout) as response:
             payload = response.read(MAX_RESPONSE_BYTES + 1)
     except urllib.error.HTTPError as exc:
         log.warning("AI provider returned HTTP %s", exc.code)
@@ -101,14 +123,26 @@ class OpenAICompatibleModel:
         if self._json_mode:
             body["response_format"] = {"type": "json_object"}
         try:
-            data = _post_json(self._url, headers, body, self._config.timeout_seconds)
+            data = _post_json(
+                self._url,
+                headers,
+                body,
+                self._config.timeout_seconds,
+                self._config.allow_private_network,
+            )
         except ProviderUnavailableError as exc:
             # Some compatible servers reject response_format; retry once without it.
             if not self._json_mode or str(exc) not in {"HTTP 400", "HTTP 422"}:
                 raise
             self._json_mode = False
             body.pop("response_format")
-            data = _post_json(self._url, headers, body, self._config.timeout_seconds)
+            data = _post_json(
+                self._url,
+                headers,
+                body,
+                self._config.timeout_seconds,
+                self._config.allow_private_network,
+            )
         try:
             content = data["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
@@ -142,7 +176,13 @@ class AnthropicModel:
             "system": system,
             "messages": [{"role": "user", "content": user}],
         }
-        data = _post_json(self._url, headers, body, self._config.timeout_seconds)
+        data = _post_json(
+            self._url,
+            headers,
+            body,
+            self._config.timeout_seconds,
+            self._config.allow_private_network,
+        )
         try:
             parts = [p["text"] for p in data["content"] if p.get("type") == "text"]
         except (KeyError, TypeError) as exc:

@@ -1,3 +1,4 @@
+import { AiSettingsPanel } from "@/components/AiSettingsPanel";
 import { MembersPanel } from "@/components/MembersPanel";
 import { LocalizedHeader } from "@/components/LocalizedHeader";
 import { WorkspaceSetup } from "@/components/WorkspaceSetup";
@@ -9,11 +10,12 @@ export default function Page() {
     <>
       <LocalizedHeader
         title={["Settings", "الإعدادات"]}
-        description={["Members, roles, skills, holidays and teams.", "الأعضاء والأدوار والمهارات والعطلات والفرق."]}
+        description={["Members, roles, skills, holidays, teams and AI.", "الأعضاء والأدوار والمهارات والعطلات والفرق والذكاء الاصطناعي."]}
       />
       <div className="stack">
         <MembersPanel />
         <WorkspaceSetup />
+        <AiSettingsPanel />
       </div>
     </>
   );

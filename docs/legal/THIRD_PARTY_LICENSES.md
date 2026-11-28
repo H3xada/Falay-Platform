@@ -14,6 +14,8 @@ Falay is licensed under the [Apache License 2.0](../../LICENSE) (Copyright 2026 
 | MIT | fastapi, pydantic, pydantic-core, pydantic-settings, SQLAlchemy, alembic, Mako, anyio, argon2-cffi(-bindings), annotated-types, typing-inspection, PyYAML, h11, watchfiles |
 | BSD-3-Clause / BSD | starlette, uvicorn, click, httptools (MIT), idna, MarkupSafe, python-dotenv, websockets, colorama |
 | Apache-2.0 | tzdata |
+| Apache-2.0 OR BSD-3-Clause | cryptography (encrypts workspace AI API keys at rest, ADR-021) |
+| BSD-3-Clause | pycparser (cffi dependency, via cryptography) |
 | PSF-2.0 | typing_extensions |
 | MIT-0 | cffi |
 | MPL-2.0 (file-level copyleft) | certifi |
