@@ -10,6 +10,7 @@ import uuid
 
 from backend.modules.organizations.api.dependencies import OrgAccess, OrgStoreDep
 from backend.modules.organizations.api.routes import router
+from backend.modules.organizations.application.workspaces import resolve_access
 from backend.modules.organizations.domain.models import (
     Access,
     Membership,
@@ -46,5 +47,6 @@ __all__ = [
     "can_manage_people",
     "require_people_manager",
     "require_person_access",
+    "resolve_access",
     "router",
 ]

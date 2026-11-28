@@ -1,0 +1,96 @@
+"""Compose owner-public read models inside the caller's repeatable-read snapshot."""
+
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from sqlalchemy.orm import Session
+
+from backend.modules.availability.public import read_available_hours, week_start
+from backend.modules.employees.public import read_workload_people
+from backend.modules.organizations.public import (
+    SqlOrganizationsStore,
+    can_manage_people,
+    resolve_access,
+)
+from backend.modules.tasks.public import read_planned_tasks
+from backend.modules.workload.domain.overview import (
+    PersonWorkload,
+    UnassignedWork,
+    WorkloadOverview,
+    WorkloadTeam,
+)
+from backend.modules.workload.domain.weekly import PlannedHours, TaskLoad, calculate_week
+from backend.shared.contracts.errors import DomainError, ErrorCode
+
+
+def read_overview(
+    db: Session,
+    user_id: UUID,
+    org_id: UUID,
+    week: date | None,
+    team_id: UUID | None,
+    membership_id: UUID | None,
+) -> WorkloadOverview:
+    orgs = SqlOrganizationsStore(db)
+    access = resolve_access(orgs, org_id, user_id)
+    org = orgs.get_organization(access.scope)
+    if org is None:
+        raise DomainError(ErrorCode.NOT_FOUND, "Workspace not found")
+    day = week or datetime.now(UTC).astimezone(ZoneInfo(org.timezone)).date()
+    if not date(1900, 1, 1) <= day <= date(9998, 12, 31):
+        raise DomainError(ErrorCode.VALIDATION_ERROR, "Choose a supported week")
+    start = week_start(day)
+    profiles, teams = read_workload_people(db, access, team_id, membership_id)
+    ids = {p.membership_id for p in profiles}
+    hours = read_available_hours(db, access.scope, ids, start)
+    tasks = read_planned_tasks(db, access, ids, team_id)
+    loads = tuple(
+        TaskLoad(
+            t.id,
+            org_id,
+            t.membership_id,
+            t.estimate_hours,
+            tuple(PlannedHours(d, h) for d, h in t.allocations),
+            done=False,
+            assignment_active=t.membership_id is not None,
+        )
+        for t in tasks
+    )
+    people = tuple(
+        PersonWorkload(
+            p.display_name,
+            calculate_week(
+                access.scope,
+                p.membership_id,
+                start,
+                hours[p.membership_id],
+                loads,
+                snapshot_complete=True,
+            ),
+        )
+        for p in profiles
+    )
+    unassigned = [t for t in tasks if t.membership_id is None]
+    zero = Decimal(0)
+    summary = (
+        UnassignedWork(
+            len(unassigned),
+            sum((h for t in unassigned for d, h in t.allocations if d == start), zero),
+            sum(t.estimate_hours is None for t in unassigned),
+            sum(
+                (
+                    t.estimate_hours - sum((h for _, h in t.allocations), zero)
+                    for t in unassigned
+                    if t.estimate_hours is not None
+                ),
+                zero,
+            ),
+        )
+        if can_manage_people(access.role)
+        else None
+    )
+    return WorkloadOverview(
+        start, org.timezone, people, tuple(WorkloadTeam(t.id, t.name) for t in teams), summary
+    )

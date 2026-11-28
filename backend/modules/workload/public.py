@@ -3,6 +3,7 @@
 Other modules may import ONLY from this file (enforced by scripts/check_boundaries.py).
 """
 
+from backend.modules.workload.api.routes import router
 from backend.modules.workload.domain.weekly import (
     PlannedHours,
     TaskLoad,
@@ -19,4 +20,5 @@ __all__ = [
     "WorkloadInputError",
     "WorkloadWarning",
     "calculate_week",
+    "router",
 ]

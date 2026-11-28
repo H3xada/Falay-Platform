@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from backend.modules.employees.api.routes import router
 from backend.modules.employees.domain.models import SkillStatus
 from backend.modules.employees.infrastructure.sql_store import SqlEmployeesStore
+from backend.modules.employees.infrastructure.workload_read import read_workload_people
 from backend.shared.contracts.errors import DomainError, ErrorCode
 from backend.shared.contracts.tenancy import TenantScope
 
@@ -26,4 +27,4 @@ def validate_task_references(
             raise DomainError(ErrorCode.NOT_FOUND, "Skill not found")
 
 
-__all__ = ["SkillStatus", "router", "validate_task_references"]
+__all__ = ["SkillStatus", "read_workload_people", "router", "validate_task_references"]

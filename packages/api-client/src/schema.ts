@@ -507,6 +507,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{org_id}/workload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Workload */
+        get: operations["getWorkload"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -770,6 +787,12 @@ export interface components {
              */
             skill_id: string;
             status: components["schemas"]["SkillStatus"];
+        };
+        /** PersonWorkload */
+        PersonWorkload: {
+            /** Display Name */
+            display_name: string | null;
+            workload: components["schemas"]["WeeklyWorkload"];
         };
         /**
          * Priority
@@ -1080,6 +1103,17 @@ export interface components {
             start_date: string;
             status: components["schemas"]["RequestStatus"];
         };
+        /** UnassignedWork */
+        UnassignedWork: {
+            /** Estimate Needed Count */
+            estimate_needed_count: number;
+            /** Planned Hours */
+            planned_hours: string;
+            /** Task Count */
+            task_count: number;
+            /** Unallocated Estimate Hours */
+            unallocated_estimate_hours: string;
+        };
         /** UpdateMemberIn */
         UpdateMemberIn: {
             /** Active */
@@ -1130,6 +1164,93 @@ export interface components {
              */
             week_start: string;
         };
+        /** WeeklyWorkload */
+        WeeklyWorkload: {
+            /** Available Hours */
+            available_hours: string | null;
+            /**
+             * Calculation Basis
+             * @default recorded_weekly_allocations_v1
+             */
+            calculation_basis: string;
+            /** Data Complete */
+            data_complete: boolean;
+            /**
+             * Membership Id
+             * Format: uuid
+             */
+            membership_id: string;
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /** Planned Hours */
+            planned_hours: string;
+            /** Recorded Overload Hours */
+            recorded_overload_hours: string | null;
+            /** Recorded Remaining Hours */
+            recorded_remaining_hours: string | null;
+            /** Spare Capacity Hours */
+            spare_capacity_hours: string | null;
+            /** Task Count */
+            task_count: number;
+            /** Unallocated Estimate Hours */
+            unallocated_estimate_hours: string;
+            /** Unallocated Task Ids */
+            unallocated_task_ids: string[];
+            /** Unknown Estimate Task Ids */
+            unknown_estimate_task_ids: string[];
+            /** Utilization Percent */
+            utilization_percent: string | null;
+            /** Warnings */
+            warnings: components["schemas"]["WorkloadWarning"][];
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+        };
+        /** WorkloadOverview */
+        WorkloadOverview: {
+            /**
+             * Analysis Mode
+             * @default recorded_plan_only
+             */
+            analysis_mode: string;
+            /**
+             * Availability Basis
+             * @default current_schedule_and_approved_time_off
+             */
+            availability_basis: string;
+            /** People */
+            people: components["schemas"]["PersonWorkload"][];
+            /** Teams */
+            teams: components["schemas"]["WorkloadTeam"][];
+            /** Timezone */
+            timezone: string;
+            unassigned: components["schemas"]["UnassignedWork"] | null;
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+        };
+        /** WorkloadTeam */
+        WorkloadTeam: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * WorkloadWarning
+         * @enum {string}
+         */
+        WorkloadWarning: "capacity_unknown" | "inputs_incomplete" | "estimate_needed" | "unallocated_effort" | "no_available_capacity" | "recorded_overload";
         /** WorkspaceSummary */
         WorkspaceSummary: {
             /**
@@ -4817,6 +4938,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimeOffOut"];
+                };
+            };
+            /** @description Validation error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getWorkload: {
+        parameters: {
+            query?: {
+                week?: string | null;
+                team_id?: string | null;
+                membership_id?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkloadOverview"];
                 };
             };
             /** @description Validation error */

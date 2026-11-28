@@ -9,6 +9,7 @@ import { BrandMark } from "@/components/BrandMark";
 import { Icon } from "@/components/Icon";
 import { Alert, Button } from "@/components/ui";
 import { NAV_ITEMS, isActive } from "@/lib/navigation";
+import { PreferenceControls, usePreferences } from "@/lib/preferences";
 import { useSession } from "@/lib/session";
 
 /** Routes that work without a session (they render without the app chrome). */
@@ -20,26 +21,29 @@ function isPublic(pathname: string): boolean {
 
 function WorkspaceSwitcher() {
   const { me, workspace, selectWorkspace } = useSession();
+  const { locale } = usePreferences();
+  const label = locale === "ar" ? "مساحة العمل" : "Workspace";
+  const role = workspace ? (locale === "ar" ? ({ admin: "مسؤول", manager: "مدير", employee: "موظف" }[workspace.role]) : workspace.role) : "";
   const list = me?.workspaces ?? [];
   if (!workspace) {
     return (
       <div className="workspace-switcher">
-        <span className="workspace-switcher__label">Workspace</span>
-        <span className="workspace-switcher__value">None yet</span>
+        <span className="workspace-switcher__label">{label}</span>
+        <span className="workspace-switcher__value">{locale === "ar" ? "لا توجد بعد" : "None yet"}</span>
       </div>
     );
   }
   if (list.length < 2) {
     return (
       <div className="workspace-switcher">
-        <span className="workspace-switcher__label">Workspace · {workspace.role}</span>
+        <span className="workspace-switcher__label">{label} · {role}</span>
         <span className="workspace-switcher__value">{workspace.name}</span>
       </div>
     );
   }
   return (
     <label className="workspace-switcher">
-      <span className="workspace-switcher__label">Workspace · {workspace.role}</span>
+      <span className="workspace-switcher__label">{label} · {role}</span>
       <select
         className="workspace-switcher__select"
         value={workspace.organization_id}
@@ -60,6 +64,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const session = useSession();
   const publicRoute = isPublic(pathname);
+  const { locale } = usePreferences();
+  const ar = locale === "ar";
+  const navItems = NAV_ITEMS.filter((item) => session.workspace?.role !== "employee" || item.href !== "/intelligence");
+  const navLabel = (label: string) => ar ? ({ Overview: "عبء العمل", Tasks: "المهام", Team: "الفريق", Intelligence: "الذكاء", "My Work": "عملي", Settings: "الإعدادات" }[label] ?? label) : label;
+
 
   useEffect(() => {
     if (!publicRoute && session.status === "signed-out") {
@@ -78,11 +87,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
-        Skip to content
+        {ar ? "انتقل إلى المحتوى" : "Skip to content"}
       </a>
 
       <aside className="sidebar">
-        <Link href="/" className="brand" aria-label="Falay — Overview">
+        <Link href="/" className="brand" aria-label={ar ? "فلي — عبء العمل" : "Falay — Overview"}>
           <BrandMark />
           <span className="brand__name" aria-hidden="true">
             falay
@@ -91,9 +100,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <WorkspaceSwitcher />
 
-        <nav aria-label="Primary" className="sidebar__nav">
+        <nav aria-label={ar ? "التنقل الرئيسي" : "Primary"} className="sidebar__nav">
           <ul>
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const active = isActive(pathname, item.href);
               return (
                 <li key={item.href}>
@@ -103,7 +112,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     aria-current={active ? "page" : undefined}
                   >
                     <Icon name={item.icon} />
-                    <span>{item.label}</span>
+                    <span>{navLabel(item.label)}</span>
                   </Link>
                 </li>
               );
@@ -118,7 +127,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {session.me.email}
               </span>
               <Button variant="quiet" onClick={() => void session.signOut()}>
-                Sign out
+                {ar ? "تسجيل الخروج" : "Sign out"}
               </Button>
             </div>
           )}
@@ -127,11 +136,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <main id="main" className="content" tabIndex={-1}>
+        <PreferenceControls />
         {session.status === "offline" ? (
           <Alert>
-            Falay can&apos;t reach its server right now. Your data is safe; check the connection and{" "}
+            {ar ? "تعذّر الاتصال بالخادم. تحقق من الاتصال ثم " : "Falay cannot reach its server. Check the connection and "}
             <button type="button" className="link-button" onClick={() => void session.refresh()}>
-              try again
+              {ar ? "حاول مرة أخرى" : "try again"}
             </button>
             .
           </Alert>
@@ -139,14 +149,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           children
         ) : (
           <p className="muted" role="status">
-            Loading…
+            {ar ? "جارٍ التحميل…" : "Loading…"}
           </p>
         )}
       </main>
 
-      <nav aria-label="Primary mobile" className="bottom-nav">
+      <nav aria-label={ar ? "التنقل الرئيسي للجوال" : "Primary mobile"} className="bottom-nav">
         <ul>
-          {NAV_ITEMS.filter((i) => i.mobile).map((item) => {
+          {navItems.filter((i) => i.mobile).map((item) => {
             const active = isActive(pathname, item.href);
             return (
               <li key={item.href}>
@@ -156,7 +166,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   aria-current={active ? "page" : undefined}
                 >
                   <Icon name={item.icon} />
-                  <span>{item.label}</span>
+                  <span>{navLabel(item.label)}</span>
                 </Link>
               </li>
             );

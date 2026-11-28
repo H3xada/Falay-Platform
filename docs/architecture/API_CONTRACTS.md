@@ -70,8 +70,14 @@ Values shown are fictional demonstration values; implementation calculates actua
 - Add contract/snapshot tests to CI and migration notice for breaking changes.
 
 
+## Implemented: weekly workload read (M1-04b)
+- `GET /organizations/{org_id}/workload?week=&team_id=&membership_id=` (operation `getWorkload`), read-only; no POST/PATCH. Any date selects its workspace-local Monday week; omitted week = current week in the workspace timezone. Dates outside 1900-01-01..9998-12-31 → 400.
+- Response `WorkloadOverview`: `week_start`, `timezone`, `people[]` (`display_name`, `workload` = M1-04a `WeeklyWorkload`), `teams[]` (managers only), `unassigned` (managers only, else null), `availability_basis: current_schedule_and_approved_time_off`, `analysis_mode: recorded_plan_only`.
+- Employees: own row only; other person/team ids → 404. Managers/admins: active workspace members; a team filter selects members but each person's load includes work from all teams; unassigned work is filtered by task team. Foreign workspace/team/person ids → 404.
+- Missing or partial (fewer than seven weekday rows) schedules → `available_hours: null`, never zero. All reads run in one REPEATABLE READ, READ ONLY transaction.
+
 ## Revised intelligence contracts (planned, not exposed yet)
-- M1-04 capacity read returns explicit available/planned/remaining/overload values, completeness and calculation basis. Unknown capacity is distinct from zero. Never label recorded plan as measured effort or AI analysis.
+- M1-04c capacity read extends the above with explicit remaining-effort/contracted-hours/commitment values, completeness and calculation basis. Unknown capacity is distinct from zero. Never label recorded plan as measured effort or AI analysis.
 - M1-05 task-analysis request/response is provider-neutral and scoped. Structured proposals include model/schema/input versions, evidence, complexity, effort ranges, assumptions, missing information and review state; no assignment side effects. Accepting a proposed field uses task version checks and task-owned writes. Existing /ai/parse-task outline may evolve into /ai/task-analyses before implementation; publish the chosen contract with tests rather than promise a running endpoint now.
 - M1-06 scenario responses add analysis_mode, proposal/input/policy/optimizer references, before/after workload and uncertainty. Unconfirmed AI scenarios are explicitly hypothetical. Read/propose operations cannot mutate assignments.
 - M1-07 decision requests carry idempotency and snapshot/version checks; manager modify means recompute then approve. Manual choices use the same permission/constraint/audit path. Any future Ask Falay command calls these authorized services, never raw SQL or an unrestricted tool.

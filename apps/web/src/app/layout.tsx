@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 
 import { AppShell } from "@/components/AppShell";
 import { SessionProvider } from "@/lib/session";
+import { PreferencesProvider } from "@/lib/preferences";
 
 // Brand typography: Inter (UI, English) and IBM Plex Sans Arabic (Arabic UI). Both are
 // SIL Open Font License fonts, self-hosted by next/font at build time.
@@ -43,9 +44,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" dir="ltr" className={`${inter.variable} ${plexArabic.variable}`}>
       <body>
-        <SessionProvider>
+        <PreferencesProvider><SessionProvider>
           <AppShell>{children}</AppShell>
-        </SessionProvider>
+        </SessionProvider></PreferencesProvider>
       </body>
     </html>
   );

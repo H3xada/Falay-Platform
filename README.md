@@ -4,7 +4,7 @@
 
 **Work. Beautifully balanced.** An open-source, self-hostable **AI-powered Workload Intelligence Platform** by **Zorvak Labs**. Falay (فلي) is inspired by the Emirati *aflaj* — channels that distribute water fairly; the flowing F stands for the balanced distribution of work.
 
-**Status: M0 and M1-01–03 are implemented (authentication, people/availability, tasks/effort). M1-04a weekly calculation contracts are tested; workload API/UI remains pending. The revised AI-core roadmap is in development; AI analysis, optimization, approval and the bilingual MVP are not yet delivered.**
+**Status: M0 and M1-01–03 are implemented (authentication, people/availability, tasks/effort). M1-04a/b deliver a read-only weekly workload API and bilingual (English/Arabic) workload page; remaining effort, contracted hours and commitments are still pending. The revised AI-core roadmap is in development; AI analysis, optimization, approval and the bilingual MVP are not yet delivered.**
 
 ## Local development
 

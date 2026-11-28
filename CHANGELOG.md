@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Added M1-04b read-only workload view: `GET /api/v1/organizations/{org_id}/workload` (week, team and person filters) composed from owner-public reads in one repeatable-read, read-only snapshot. Employees see only their own workload; managers see workspace-wide people (work across all teams) plus unassigned work. Missing or partial schedules are reported as unknown, never zero. Four PostgreSQL HTTP tests cover cross-team load, missing/zero/partial data, permission 404s and snapshot consistency.
+- Workload page replaces the Overview placeholder, with first UX-01 foundations: English/Arabic (RTL) and System/Light/Dark preferences, plain-language warnings and an explicit "AI analysis not available yet" basis note. No assignment writes.
 - Added M1-04a pure weekly workload calculations with explicit unknown/incomplete capacity, exact decimal allocation totals and recorded overload; 34 domain tests and one real PostgreSQL integration test. No workload endpoint or UI yet.
 - Adopted the corrected AI-core product vision and hybrid deterministic/optimization/AI architecture within the existing modular monolith.
 - Revised M1-04–09 roadmap with explicit human-approval gate, basic feedback and bilingual/theme MVP requirements; retained separate release-readiness work.

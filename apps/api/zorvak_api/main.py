@@ -14,6 +14,7 @@ from backend.modules.employees import public as employees
 from backend.modules.identity import public as identity
 from backend.modules.organizations import public as organizations
 from backend.modules.tasks import public as tasks
+from backend.modules.workload import public as workload
 from backend.shared.infrastructure.db import make_engine, make_session_factory
 from zorvak_api import system
 from zorvak_api.errors import ERROR_RESPONSES, install_error_handlers
@@ -66,6 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(employees.router, prefix=API_PREFIX)
     app.include_router(availability.router, prefix=API_PREFIX)
     app.include_router(tasks.router, prefix=API_PREFIX)
+    app.include_router(workload.router, prefix=API_PREFIX)
     return app
 
 

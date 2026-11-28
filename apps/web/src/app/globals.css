@@ -1,4 +1,44 @@
 /* Layout uses logical properties (inline/block) so dir="rtl" mirrors correctly. */
+.preference-controls, .workload-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--space-unit) * 2);
+  align-items: end;
+  margin-block-end: calc(var(--space-unit) * 3);
+}
+.preference-controls { justify-content: end; }
+.preference-controls label, .workload-filters label {
+  display: grid;
+  gap: var(--space-unit);
+  color: var(--color-text-muted);
+}
+.preference-controls select, .workload-filters select, .workload-filters input {
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-unit) calc(var(--space-unit) * 2);
+  min-height: 44px;
+  max-width: 100%;
+}
+.workload-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: calc(var(--space-unit) * 3);
+  margin-block: calc(var(--space-unit) * 3);
+}
+.workload-grid .card { display: grid; gap: calc(var(--space-unit) * 2); align-content: start; }
+.workload-grid h2 { overflow-wrap: anywhere; }
+.workload-facts { display: flex; flex-wrap: wrap; gap: calc(var(--space-unit) * 3); margin-block: calc(var(--space-unit) * 2); }
+.workload-facts dt { color: var(--color-text-muted); }
+.workload-facts dd { margin: 0; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.workload-bar { height: var(--space-unit); background: var(--color-surface-subtle); border-radius: var(--radius-sm); overflow: hidden; }
+.workload-bar span { display: block; height: 100%; background: var(--color-accent); }
+.workload-warning { color: var(--color-warning); }
+.workload-warnings { margin: 0; padding-inline-start: calc(var(--space-unit) * 3); }
+.workload-caption { margin-block: calc(var(--space-unit) * 2); max-width: 85ch; }
+.workload-grid summary { cursor: pointer; min-height: 44px; padding-block: var(--space-unit); }
 *,
 *::before,
 *::after {

@@ -3,11 +3,14 @@
 import { fetchHealth, type ZorvakClient } from "@zorvak/api-client";
 import { useCallback, useEffect, useState } from "react";
 
+import { usePreferences } from "@/lib/preferences";
 import { getApiClient } from "@/lib/api";
 
 type State = { kind: "loading" } | { kind: "ok"; version: string } | { kind: "error" };
 
 export function ApiStatus({ client }: { client?: ZorvakClient }) {
+  const { locale } = usePreferences();
+  const ar = locale === "ar";
   const [state, setState] = useState<State>({ kind: "loading" });
 
   const load = useCallback(async (): Promise<State> => {
@@ -37,13 +40,13 @@ export function ApiStatus({ client }: { client?: ZorvakClient }) {
   return (
     <div className="api-status" role="status" aria-live="polite" data-state={state.kind}>
       <span className="api-status__dot" aria-hidden="true" />
-      {state.kind === "loading" && <span>Checking API…</span>}
-      {state.kind === "ok" && <span>API connected · v{state.version}</span>}
+      {state.kind === "loading" && <span>{ar ? "جارٍ التحقق من الاتصال…" : "Checking API…"}</span>}
+      {state.kind === "ok" && <span>{ar ? "متصل بالخادم" : "API connected"} · v{state.version}</span>}
       {state.kind === "error" && (
         <>
-          <span>API unreachable</span>
+          <span>{ar ? "تعذّر الاتصال بالخادم" : "API unreachable"}</span>
           <button type="button" className="link-button" onClick={retry}>
-            Retry
+            {ar ? "إعادة المحاولة" : "Retry"}
           </button>
         </>
       )}

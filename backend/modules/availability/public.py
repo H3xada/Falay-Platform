@@ -6,5 +6,6 @@ The workload engine (M1-04) consumes ``compute_week`` results through this inter
 
 from backend.modules.availability.api.routes import router
 from backend.modules.availability.domain.models import WeekAvailability, compute_week, week_start
+from backend.modules.availability.infrastructure.workload_read import read_available_hours
 
-__all__ = ["WeekAvailability", "compute_week", "router", "week_start"]
+__all__ = ["WeekAvailability", "compute_week", "read_available_hours", "router", "week_start"]

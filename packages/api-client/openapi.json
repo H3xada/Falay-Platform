@@ -643,6 +643,30 @@
         "title": "PersonSkillOut",
         "type": "object"
       },
+      "PersonWorkload": {
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "workload": {
+            "$ref": "#/components/schemas/WeeklyWorkload"
+          }
+        },
+        "required": [
+          "display_name",
+          "workload"
+        ],
+        "title": "PersonWorkload",
+        "type": "object"
+      },
       "Priority": {
         "enum": [
           "low",
@@ -1549,6 +1573,34 @@
         "title": "TimeOffOut",
         "type": "object"
       },
+      "UnassignedWork": {
+        "properties": {
+          "estimate_needed_count": {
+            "title": "Estimate Needed Count",
+            "type": "integer"
+          },
+          "planned_hours": {
+            "title": "Planned Hours",
+            "type": "string"
+          },
+          "task_count": {
+            "title": "Task Count",
+            "type": "integer"
+          },
+          "unallocated_estimate_hours": {
+            "title": "Unallocated Estimate Hours",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_count",
+          "planned_hours",
+          "estimate_needed_count",
+          "unallocated_estimate_hours"
+        ],
+        "title": "UnassignedWork",
+        "type": "object"
+      },
       "UpdateMemberIn": {
         "properties": {
           "active": {
@@ -1677,6 +1729,230 @@
         ],
         "title": "WeekAvailabilityOut",
         "type": "object"
+      },
+      "WeeklyWorkload": {
+        "properties": {
+          "available_hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available Hours"
+          },
+          "calculation_basis": {
+            "default": "recorded_weekly_allocations_v1",
+            "title": "Calculation Basis",
+            "type": "string"
+          },
+          "data_complete": {
+            "title": "Data Complete",
+            "type": "boolean"
+          },
+          "membership_id": {
+            "format": "uuid",
+            "title": "Membership Id",
+            "type": "string"
+          },
+          "organization_id": {
+            "format": "uuid",
+            "title": "Organization Id",
+            "type": "string"
+          },
+          "planned_hours": {
+            "title": "Planned Hours",
+            "type": "string"
+          },
+          "recorded_overload_hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Overload Hours"
+          },
+          "recorded_remaining_hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Remaining Hours"
+          },
+          "spare_capacity_hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spare Capacity Hours"
+          },
+          "task_count": {
+            "title": "Task Count",
+            "type": "integer"
+          },
+          "unallocated_estimate_hours": {
+            "title": "Unallocated Estimate Hours",
+            "type": "string"
+          },
+          "unallocated_task_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Unallocated Task Ids",
+            "type": "array"
+          },
+          "unknown_estimate_task_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Unknown Estimate Task Ids",
+            "type": "array"
+          },
+          "utilization_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utilization Percent"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/WorkloadWarning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "organization_id",
+          "membership_id",
+          "week_start",
+          "available_hours",
+          "planned_hours",
+          "recorded_remaining_hours",
+          "recorded_overload_hours",
+          "utilization_percent",
+          "spare_capacity_hours",
+          "task_count",
+          "unknown_estimate_task_ids",
+          "unallocated_task_ids",
+          "unallocated_estimate_hours",
+          "data_complete",
+          "warnings"
+        ],
+        "title": "WeeklyWorkload",
+        "type": "object"
+      },
+      "WorkloadOverview": {
+        "properties": {
+          "analysis_mode": {
+            "default": "recorded_plan_only",
+            "title": "Analysis Mode",
+            "type": "string"
+          },
+          "availability_basis": {
+            "default": "current_schedule_and_approved_time_off",
+            "title": "Availability Basis",
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonWorkload"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/WorkloadTeam"
+            },
+            "title": "Teams",
+            "type": "array"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "unassigned": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UnassignedWork"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "timezone",
+          "people",
+          "teams",
+          "unassigned"
+        ],
+        "title": "WorkloadOverview",
+        "type": "object"
+      },
+      "WorkloadTeam": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "WorkloadTeam",
+        "type": "object"
+      },
+      "WorkloadWarning": {
+        "enum": [
+          "capacity_unknown",
+          "inputs_incomplete",
+          "estimate_needed",
+          "unallocated_effort",
+          "no_available_capacity",
+          "recorded_overload"
+        ],
+        "title": "WorkloadWarning",
+        "type": "string"
       },
       "WorkspaceSummary": {
         "properties": {
@@ -6570,6 +6846,170 @@
         "summary": "Decide Time Off",
         "tags": [
           "availability"
+        ]
+      }
+    },
+    "/api/v1/organizations/{org_id}/workload": {
+      "get": {
+        "operationId": "getWorkload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "week",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Week"
+            }
+          },
+          {
+            "in": "query",
+            "name": "team_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Team Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "membership_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Membership Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkloadOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "summary": "Get Workload",
+        "tags": [
+          "workload"
         ]
       }
     }
