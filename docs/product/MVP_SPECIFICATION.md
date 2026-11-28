@@ -1,61 +1,47 @@
-# MVP Functional Specification
+# Falay MVP Functional Specification
 
-## MVP release goal
-A deployable responsive web app for a workspace with ~5–30 users that can capture task work, show capacity, recommend feasible assignments and request explicit manager approval. Every core action is possible without AI. Web UI has a clear path to mobile/desktop via shared APIs.
+This is the release contract, not the current completion report. PRODUCT_VISION.md governs intent; IMPLEMENTATION_PLAN.md defines delivery order. M0 and M1-01–03 implementations are retained, but the expanded bilingual/intelligence/usability gate is not yet satisfied.
 
-## 1. Authentication and workspace
-- Secure login; workspace creation; invite members; role assignment; member removal/deactivation.
-- Server-side authz on all routes; scoped by workspace/team as appropriate. Never trust client workspace ID alone.
-- Unique account email, normalized case; password/session security following common framework defaults. Local email delivery config may be optional in dev using invite links; never expose secrets to users.
-- Acceptance: user in workspace A cannot access any data from workspace B even with guessed IDs.
+## 1. Workspace and people
+Secure login, workspace creation, invitations and roles; profiles, teams, canonical verified skills, explicit verified experience when available, schedules and approved leave. Server-side scope is mandatory. Employees see their own restricted information; workspace outsiders and guessed foreign IDs receive 404. Per-team and future executive scopes need explicit policy, never client-only filtering.
 
-## 2. People / skills / calendars
-- Profile: display name, role, active state; verified skills as explicit tags; default weekly work schedule and separate hours realistically available for tasks.
-- Week-based availability, partial-day leave, holidays and overrides, with timezone for organization. Managers approve changes if policy requires.
-- Each person may belong to multiple teams later; MVP can model many-to-many even if UI starts with one team.
-- Acceptance: leave reduces available hours; task capacity never becomes negative merely due to subtraction (display surplus as overload separately).
+## 2. Capacity inputs (M1-04)
+Distinguish contractual hours from task-available hours; do not infer either from the other. Separate meetings/commitments already deducted from available hours from additional deductions to prevent double counting. Add effective dating, source/confirmation/version fields and estimated remaining effort in reviewed additive migrations. Missing schedules or remaining-effort evidence are missing data, never proof of zero work or unlimited capacity.
 
-## 3. Task CRUD
-- Title, rich/plain description, priority (low/normal/high/urgent), status (backlog/to-do/in-progress/blocked/done), required skills, estimate hours, due_at, owner/assignee, optional start date, optional team.
-- Validation: estimate >0 when used for capacity; due date follows start; skills have canonical IDs.
-- Employee can update status and propose estimate change; managers approve modifications affecting scheduling if configured.
-- Acceptance: invalid tasks rejected with field-specific errors; historical assignments retained in audit.
+A first read-only foundation slice can compute recorded weekly allocations against existing availability; it must explicitly identify this narrower basis until expanded inputs are implemented. Skills and experience affect eligibility, not invented productivity multipliers.
 
-## 4. Capacity overview
-- Select week and team; show estimated assigned task hours, task-available hours, utilization percentage and alerts (possible overload, unknown estimate, approaching due date).
-- For tasks spanning weeks, MVP requires explicit scheduled_week allocation or a documented simple allocation policy; never silently count total effort in every week. Initial model: each active task has planned allocation per week, default current selected week if undated, clearly marked estimate.
-- Capacity % = committed planned hours / task-available hours * 100; if denominator zero, show "No available capacity" not infinity.
-- Show aggregate team summary plus person details allowed to manager; employee sees own view.
-- Acceptance: 42 planned hours / 35 available = 120%, flagged as estimated overload; 0h available handled safely.
+## 3. Simple task capture and AI understanding (M1-05, UX-01)
+Start with “What needs to be done?”, due date and an optional assignee preference/request for suggestions. Title/description-only manual capture remains possible in fallback. Advanced section: priority, effort, canonical skills, timing and allocation constraints; dependencies and other advanced fields appear only when implemented. A named person is only a draft preference until M1-07 approval.
 
-## 5. Assignment recommendation
-- Manager chooses task and week; fetch 0–3 candidates with eligibility, reasons, cautions, projected post-assignment load, and alternatives.
-- Hard constraints: active membership, verified required skills, permissions, allowed team, availability and any locked assignments. Deadline feasibility depends on explicit capacity assumptions. If no eligible candidate, return `no_feasible_candidate` with suggestions to change deadline, split effort or seek skill coverage.
-- Ranking factors: remaining capacity, projected overload, risk of deadline conflict, optional priority and historical concentration—not raw number of tasks.
-- No opaque AI score controlling decisions. See recommendation-engine spec for full rules.
-- Acceptance: verified skilled person with room recommended above unverified-skilled person; no forced assignment if nobody fits.
+AI interprets Arabic/English descriptions and proposes structured title, requirements, category, complexity, effort range, dependencies and clarification questions. Show provenance, uncertainty and assumptions; permit field-by-field correction. Proposed hours are task estimates, never invented employee working hours. Unconfirmed outputs do not overwrite verified records or committed capacity. Task CRUD retains field-specific 400 errors and versioned 409 conflicts.
 
-## 6. Approval and audit
-- Recommendation is never executable by model alone. Manager reviews then selects an employee or declines; authorization + updated checks on server before write.
-- Optimistic concurrency checks prevent committing stale recommendations. All changes audit actor, action, before/after (without sensitive free-text leaks), timestamp and reason.
-- Acceptance: no assignment happens when viewing or generating suggestions; duplicate approval requests are idempotent.
+## 4. Workload view (M1-04)
+Week/team selector; recorded planned and available hours; estimated utilization, overload and completeness warnings; employee own view and authorized manager view. Sum only explicit allocations for the selected workspace-local Monday week. Exclude done tasks and inactive assignment records. Count a person's work across teams when assessing their overall capacity; selecting a team selects people, not an artificial removal of their other commitments.
 
-## 7. Employee view
-- My tasks, priorities, due dates, time allocation, status, blockers, effort correction requests.
-- Allow a plain-language explanation for why task was assigned. Allow feedback such as "estimate too low" or "blocked by another team".
-- Acceptance: employee cannot read another employee's restricted availability or change manager-only fields.
+`remaining = available - planned` may be negative; `overload = max(0, planned - available)`. With known positive available hours, utilization = planned/available × 100; with zero or unknown capacity, return no percentage. Incomplete allocations/estimates must be conspicuous; do not present spare time as verified. 42h/35h = 120% and 7h overload. Equal counts with unequal hours must show unequal workload. Show unassigned/unscheduled work separately, never silently allocate the full effort to every week.
 
-## 8. Optional AI
-- Configured AI providers via adapter (`disabled`, `local`, optional `byo-key`); no mandatory external service.
-- Task parser proposes title, subtasks, relevant skills, effort *questions* and missing details—not arbitrary definitive hours.
-- Recommendation explainer only receives structured, authorized facts; structured response schema validated and checked against deterministic result.
-- Never execute assignments, send notifications to outsiders, expose full organization data by default or silently store sensitive text at providers.
-- Acceptance: AI failures/timeouts show a graceful fallback and never block core task assignment.
+## 5. Hybrid recommendations and redistribution (M1-06)
+Validate AI-proposed structured context before scenario use. Enforce active membership, authorized team, verified skills, actual declared availability, policies, dependency/deadline constraints and locks. Compare assignment and reassignment alternatives, include transfer effort and before/after changes; prioritize sustainable reduction of overload/concentration rather than fastest completion or full utilization. Same validated inputs and engine versions yield reproducible optimization results; AI proposal variability is captured in the versioned inputs.
 
-## 9. Settings / audit / release
-- Org timezone, hours/week, thresholds, AI enablement, data retention configuration (basic), admin audit view.
-- Sample data, reproducible Docker Compose deploy, documented backup/restore, environment variables, optional local AI deployment.
-- Acceptance: documented cold-start installs work; seed demo users are never enabled with known credentials in production.
+No feasible option returns a clear no-fit outcome and actions such as splitting work, moving deadlines or seeking skill coverage. Show six answers: situation, significance, proposal, suitability, expected impact and next action. A controlled fixture must demonstrate that reviewed AI interpretation changes feasible scenarios or ordering while never bypassing constraints. No assignment writer is exposed at this milestone.
 
-## Required screen states
-Loading, empty, partial/missing data, error with retry, no access, success, stale recommendation, no eligible candidate, AI disabled/unavailable. Show real placeholders and helpful instructions; do not invent analysis.
+## 6. Human oversight (M1-07)
+Manager can approve, modify/re-evaluate or reject a proposal. Every direct/manual assignment and redistribution uses the same review and transactional approval path. Recheck permissions, task/input versions, eligibility, policy and current capacity; stale input returns 409. Idempotency prevents duplicate writes. Audit actor, decision, rationale, relevant before/after values and engine/input references with minimal sensitive content. No model credentials can invoke writes.
+
+An alternate eligible employee is supported; bypass of a hard safety/skill/permission constraint is not a normal override. Any future exceptional policy override requires a separately approved permission/audit design. Undo is a new validated audited reversal, not deletion of history.
+
+## 7. Workload indicators (M1-08)
+Display current and sustained overload, deadline concentration, unfinished work, repeated assignment concentration and employee-reported pressure. Overtime/recovery indicators require authorized reliable input; never infer them from activity or timestamps. Provide policy-controlled in-app warnings with deduplication, cooldown and permission-aware recipients. No health diagnosis or claimed burnout score. Monitoring means scheduled analysis of authorized workload records, not tracking employee behavior.
+
+## 8. Feedback and learning (M1-09)
+MVP: own task/workload feedback, blockers and proposed effort corrections, review status, manager response and auditable estimate changes. Evidence must be contestable. Historical completion duration is not automatically actual effort: pauses, leave, dependencies and rework matter. Advanced forecasting/calibration follows validated datasets, uncertainty reporting and evaluation; never silently rewrite skills, capacities or performance facts.
+
+## 9. Design, languages and roles (UX-01)
+Arabic RTL and English LTR across MVP journeys, translated plain-language errors, correct date/number/timezone formatting; Inter/IBM Plex Sans Arabic; explicit Light/Dark/System appearance. Reusable FDS components/tokens, keyboard/screen-reader access, 375/768/1280 layouts, 200% zoom, reduced motion and text alternatives for charts. Role-based discovery, progressive disclosure and one-to-three-interaction targets where practical. Human tests must measure at least 90% unassisted core-task completion with no critical usability errors; do not assume success from automated tests.
+
+## 10. Intelligence availability and release
+AI is core. Local/provider implementations are replaceable and tested against structured contracts; external transfer is explicit and minimal. An outage/unconfigured state uses **Deterministic fallback — AI analysis unavailable**, preserving manual planning and validated proposals without pretending an AI analysis occurred. Model failure never grants permission or silently downgrades verified data.
+
+Before release: 10-person fictional scenario with unequal complexities and three overloaded people; AI-assisted interpretation and meaningful recommendation influence; feasible redistribution; manager approve/modify/reject; exact audit; employee feedback; all languages/themes; isolation/prompt-injection/outage tests; Docker cold start, backup/restore, secrets/retention review, dependency/license review. No numerical health/productivity benefit claim without evidence.
+
+Required states: loading, empty, missing data, error/retry, no access, success, stale proposal, no fit, AI unavailable, draft AI output, verified input, proposed change and approved assignment.

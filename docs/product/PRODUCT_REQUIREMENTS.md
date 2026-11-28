@@ -1,48 +1,37 @@
-# Product Requirements Document (PRD)
+# Falay Product Requirements
 
-## Product
-**Falay — Workload Intelligence** (by Zorvak Labs; tagline "Work. Beautifully balanced.") — a transparent, open-source team-capacity and task-assignment decision support system from Zorvak Labs.
+Canonical intent: [PRODUCT_VISION.md](PRODUCT_VISION.md). Canonical MVP scope: [MVP_SPECIFICATION.md](MVP_SPECIFICATION.md). Roadmap: [IMPLEMENTATION_PLAN.md](../engineering/IMPLEMENTATION_PLAN.md). The corrected AI-core direction supersedes the former optional parsing/explanation-only scope.
 
-## The real problem
-Teams can inadvertently concentrate hard/urgent work on a few reliable people. Task counts alone do not reveal complexity, deadlines or realistic capacity. Employees may have invisible blockers, and managers may make decisions from incomplete information. We must neither presume every imbalance is unfair nor claim a software estimate measures employee competence.
+## Problem and outcome
+Ten employees can have equal task counts while three carry most complex, urgent work. Falay must reason about effort, deadlines and available capacity rather than treating counts as workload or completion speed as employee value. The goal is sustainable distribution, timely delivery and informed human choices, not maximum utilization.
 
-## Desired outcome
-Managers can see capacity, discover potential overload, explore feasible assignments and explicitly approve a change. Employees can see and correct their own task and effort information. The product should be approachable enough for a small business but structured enough to extend to larger organizations.
+## Requirements and milestone ownership
+| ID | Requirement | Delivery |
+|---|---|---|
+| FR-01 | Secure workspace, membership, verified skills, profiles and teams | Existing M1-01/02; retain and extend |
+| FR-02 | Distinguish contracted hours, task-available hours, dated commitments, leave and remaining effort; validate units, provenance and incomplete data | M1-04 |
+| FR-03 | Understand Arabic/English descriptions; propose complexity, effort ranges, canonical skills/categories/dependencies; ask clarification; keep proposed versus verified facts distinct | M1-05 |
+| FR-04 | AI outputs affect validated scenario inputs; evaluate feasible assignments and redistributions using capacity, skills, experience when verified, deadlines, dependencies and transfer costs | M1-06 |
+| FR-05 | Prioritize reduction of sustained overload and concentrated difficult/urgent work; never optimize solely for fastest person or raw counts | M1-06/08 |
+| FR-06 | Show alternatives, no-fit outcomes, before/after values, assumptions and six-question plain-language explanations | M1-06/07 |
+| FR-07 | Authorized approve/modify/reject; atomic revalidation, optimistic concurrency, idempotency and audit on every assignment/reassignment | M1-07; mandatory before enabling writes |
+| FR-08 | Sustained-overload/deadline/unfinished-work/concentration indicators, policy-controlled alerts and redistribution opportunities; no health diagnosis | M1-08 |
+| FR-09 | Basic employee blockers/effort/workload feedback for MVP; authorized completion evidence, estimate calibration and capacity forecast validation | M1-09a feedback is MVP; M1-09b advanced prediction follows |
+| FR-10 | Arabic/English, RTL/LTR, light/dark, centralized FDS, simple task creation and role-based progressive disclosure | UX-01 throughout milestones; mandatory MVP gate |
+| FR-11 | One free self-hostable edition, provider-neutral intelligence and truthful deterministic fallback | All milestones |
+| FR-12 | Cross-platform contracts, modular boundaries, isolation, AI data minimization, prompt-injection resistance, backups and release operations | All milestones; R1 release gate |
 
-## Primary personas and permissions
-- **Organization admin:** manage workspace, membership, configuration, audit access within authority.
-- **Manager:** configure team/task data for permitted teams, review suggestions, approve assignments, resolve estimate disputes.
-- **Employee:** view own work, update own task status, flag blockers, propose effort corrections, inspect relevant assignment explanation. Never see other employees' private data without explicit permissions.
-- **Optional observer/read-only role:** defer beyond MVP unless needed.
+## Role-based experience
+Employee: own tasks/schedule/workload/deadlines, assistance requests, blockers and explanations. Manager: team overview, scenarios, approval, workload warnings and reports. Executive: later aggregate department/organization planning with separately reviewed permissions and privacy thresholds. Administrator: account/workspace/security/provider/policy management. Role-specific navigation is a requirement; shared navigation in the current build is a known gap, not sufficient authorization.
 
-## Core user journeys
-1. Admin creates workspace and invites users; admins assign manager/employee roles.
-2. Manager records verified skills and task-work capacity; employee can review/correct their own availability through an approval workflow.
-3. Manager enters/imports tasks manually; sets estimated hours, required skill, due date, priority and optional team.
-4. Dashboard calculates weekly committed effort and alerts on potential overload; no moral judgments.
-5. Manager opens an unassigned task; system returns 0–3 explainable candidate recommendations or an explicit no-feasible-match outcome.
-6. Manager accepts, rejects or changes a candidate; API rechecks current capacity and permissions at approval time and logs the decision.
-7. Employee sees new work, updates status, flags blockers or unrealistic estimates; dashboard refreshes.
-8. Optional AI can structure messy task descriptions and explain recommendations using provided verified facts; user must confirm generated fields before saving.
+## Intelligence and fairness
+Contextual AI skill matching may map task language to a canonical skill or propose a new requirement for review; it cannot confer a skill on an employee. Unknown experience is unknown. Proposed effort ranges include units, assumptions, source/model version and uncertainty. Deterministic calculations enforce feasibility, optimization compares trade-offs, and AI contributes materially to interpreting context and uncertainty. Rejected proposals and employee objections are evidence for review, not automatic negative performance labels.
 
-## Out of scope
-Payroll, attendance/location surveillance, productivity ranking, automated personnel decisions, autonomous task changes, recruitment, HR discipline, large-enterprise SSO, deep integrations, machine-learning performance predictions, native mobile/desktop apps in v1.
+## Privacy and reliability
+No passive surveillance, protected-attribute ranking, unsupported mental-health inference, autonomous discipline or out-of-scope model access. External providers require explicit administrative configuration and data disclosure; secrets never enter prompts. AI outputs and retrieved text are untrusted. Fallback must remain useful and honestly state that AI understanding/forecasting was unavailable.
 
-## Operating principles
-- Fairness is contextual, not equal task counts.
-- Be explicit about incomplete information and estimated hours.
-- Consistent rules, deterministic outcomes and audit trail.
-- Managers cannot silently override employee privacy or ignore access boundaries.
-- AI can be switched off without loss of core value.
-- One edition available to everyone, locally/self-hostable.
+## Success and validation
+Pilot targets, not claims: 100% assignment mutations authorized and audited; zero hard-constraint violations or cross-tenant disclosures in the evaluation gate; meaningful AI influence demonstrated by controlled scenario tests; 90% unassisted core-task completion among nontechnical participants with no critical usability failures. Measure latency, cost, hallucinations, explanation quality and manager acceptance without treating acceptance as correctness. See TESTING_AND_SECURITY.md.
 
-## MVP success measures (proposed pilot, not promises)
-- 100% of assignment changes require authorized user action and leave an audit record.
-- 100% of displayed recommendations have a human-readable reason and any caveat.
-- Key workflows work with AI disabled.
-- Pilot managers understand why an employee is suggested and can decline; employees can challenge estimates.
-- Manual scenario tests for 10 people / 3 overloaded workers produce correct warning and realistic alternatives.
-- Zero unauthorized cross-tenant access in automated tests.
-
-## Ethical constraints
-Do not label people lazy, low-performers, burned out, incompetent, or clinically at risk. Do not base skills or ability on protected traits. Avoid algorithmic discipline. Recommendations are advisory, require current data, and must never be portrayed as objective truth.
+## Scope boundaries
+MVP release includes AI understanding, optimization, redistribution, approval/audit, workload visualization/basic indicators, basic feedback, Arabic/English and both themes. Advanced forecasting, integrations, recurrence/attachments/comments/templates, departments/executive analytics and full Ask Falay are phased subsequent capabilities. Native clients and enterprise SSO are future expansion, not reasons to duplicate server rules now.

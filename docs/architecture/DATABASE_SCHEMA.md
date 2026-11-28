@@ -38,3 +38,16 @@ Create identity/workspaces → teams/skills/schedules → tasks/allocations → 
 Migration `0004_tasks` adds `tasks`, `task_required_skills`, `task_allocations` and the approval-only `task_assignments` history schema. Every table has an indexed organization foreign key; composite foreign keys enforce same-workspace teams, skills, tasks, assignees and approvers. Only one active assignment per task is permitted by a partial unique index; inactive historical rows remain valid. No application assignment writer is exposed yet.
 
 Hours use `NUMERIC(9,2)`. Database checks cover positive estimates, nonnegative allocations, Monday dates, valid statuses/priorities, ordered timestamps, nonblank titles and positive versions. Allocation totals are validated against the merged task state under a task-row lock in the application transaction (not a cross-row SQL CHECK). Requirements and allocations are replaced atomically with task edits. Downgrade removes the four new tables and their data; back up before downgrading.
+
+
+## Revised hybrid-intelligence data direction (planned)
+Existing migrations 0001–0004 remain unchanged. Future additive records must distinguish proposed, confirmed, reported and measured evidence and retain actor/source/time/version:
+- availability: effective-dated contracted and task-available budgets; commitments with an explicit already-deducted/additional policy; schedule-existence and history. Never backfill contracted hours from task hours.
+- tasks: estimated remaining effort revisions, estimate range/provenance and accepted proposal reference; task dependency edges with same-workspace constraints and cycle validation. Remaining effort is not total effort minus elapsed wall-clock time.
+- employees: verified experience facts with reviewer/source; department relationships only with the matching permission model.
+- ai_intelligence: analysis proposals with input digest/version, model/prompt/schema/locale, assumptions/evidence, review states and expiry. Minimized retention; no raw prompt dumps by default.
+- recommendations: immutable scenarios, input/policy/algorithm versions, transfer cost and before/after impact, review decisions and idempotency. M1-07 approval coordinates task-owned mutation and audit transactionally.
+- workload: historical input snapshots and risk episodes; later notification dedup/cooldown state. Missing history remains unknown.
+- feedback: own-work blockers, estimate/workload correction requests, reviewed actual-effort/completion evidence, access/retention and contestability. Forecasting needs validated temporal data.
+
+These are design requirements, not deployed tables. M1-04a pure calculations require no migration. Every later schema change needs same-org keys, tests, version/retention policy, additive compatibility and explicit approval for destructive or consequential changes. See ../engineering/VISION_ALIGNMENT_REVIEW.md and AI_ARCHITECTURE.md.

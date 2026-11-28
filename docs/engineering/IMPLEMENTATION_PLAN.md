@@ -1,50 +1,36 @@
-# Implementation Plan — Build in Testable Vertical Slices
+# Falay Roadmap and Implementation Plan
 
-**Do not code the whole app in one massive generation.** Work one backlog task ID at a time, keep changes reviewable, and checkpoint regularly. Any estimates of time or cost should be made only after inspecting actual code/environment.
+Revised 2026-11-28 to implement PRODUCT_VISION.md. This is the canonical ROADMAP; docs/agent/TASKS.md records execution state rather than defining a different roadmap. Preserve M0/M1-01–03 code and historical commits. Completed historical milestones do not imply compliance with the expanded MVP release gate.
 
-## Phase 0 — Project foundation
-- Scaffold Next.js TypeScript web app and Python FastAPI API with PostgreSQL migrations, Docker Compose, env examples, basic checks.
-- Implement clear backend modules with domain/application/ports/infrastructure/api; add automated boundary checks and CI.
-- Serve `/api/v1/health`; generate OpenAPI; typed API client for frontend; health/smoke test.
-- Add initial semantic design tokens, basic app shell, responsive navigation and shared components.
-- **Gate:** clean local cold start; API and UI communicate; smoke/contract tests pass.
+## Milestones, dependencies and acceptance
+| Milestone | Scope and delivery slices | Exit evidence |
+|---|---|---|
+| M0, M1-01–03 | Existing API/security, people/availability, task/effort foundation | Existing tests stay green; no rewrite or historical renumbering |
+| M1-04 Workload Foundation | A: pure weekly capacity and incomplete-data rules. B: public read contracts, scoped API and workload view. C: contracted vs available hours, remaining effort, commitments, effective dating, organizational constraints and provenance | 42/35=120%; zero/unknown capacity; unequal complexity/counts; approved leave; cross-team commitments; no double deductions; real PostgreSQL isolation; reviewed additive migrations; bilingual/UI gate for exposed feature |
+| M1-05 AI Intelligence Engine | Provider-neutral ports; local adapter; structured bilingual task understanding, contextual analysis, complexity and effort ranges, canonical skill/dependency proposals, clarification; proposal review/provenance; evaluation harness | Arabic/English golden scenarios, invalid-output/injection/outage tests, model/schema versions, meaningful structured inputs for M1-06; no live assignment writes; latency/cost measured; a real configured model evaluated, not just mocks |
+| M1-06 Intelligent Workload Optimization | Feasibility engine + replaceable optimizer inside recommendations; assignment/redistribution scenarios, sustainable load/concentration objectives, transfer cost, alternatives and impact | Controlled AI-input influence; zero hard-constraint violations; no-fit; before/after totals; stability for fixed validated inputs; scenarios remain read-only until M1-07 |
+| M1-07 Human Oversight | Approve/modify/reject, explanations, current-input revalidation, idempotency, manager UI, minimal audit and reviewed manual alternatives | No bypass via task PATCH/manual assignment/AI; exactly-once application; concurrent/stale isolation tests; full before/after audit; understandable bilingual review |
+| M1-08 Workload Risk and Prevention | Current/sustained overload, deadline pressure, unfinished work and concentration; authorized evidence; in-app alerts and redistribution opportunities | Known synthetic episodes detected, incomplete history caveats, false-positive review, dedup/cooldown and recipient permissions; no diagnoses or surveillance |
+| M1-09 Adaptive and Predictive Intelligence | A: basic employee feedback/manager review and authorized actual-effort evidence. B: evaluated estimate calibration, workload history and forecasting/what-if support | A mandatory for MVP. B requires backtests vs simple baseline, uncertainty and leakage checks; no fabricated facts or silent profile updates |
+| UX-01 FDS and bilingual simplicity | Cross-cutting, begins alongside M1-04: locale/theme infrastructure, role-specific navigation, task progressive disclosure, reusable accessible controls | Arabic/English + RTL/LTR, light/dark/system, keyboard/screen reader/zoom; nontechnical-user study targets 90% completion, no critical errors |
+| R1 MVP release readiness | Release gate after M1-04–08, M1-09a and UX-01 | All 17 MVP outcomes in MVP_SPECIFICATION; AI-enabled end-to-end demo + truthful fallback; self-host cold start/backup/restore, security/license checks |
 
-## Phase 1 — Identity and data
-- Secure account/workspace/member creation, roles, tenant isolation tests.
-- Employees, teams, verified skills, task capacity schedules, time-off overrides.
-- CRUD tasks, allocations, filters and optimistic concurrency with correct validations.
-- **Gate:** data persists, role/tenant tests pass, demo team can enter real tasks safely.
+M1-09b advanced forecasting, full Ask Falay, department/executive modules, integrations, recurrence, attachments, comments, templates and extended reports follow the MVP foundation. These remain in product scope, not deleted requirements. Move any item into release only with explicit acceptance tests and authorization for consequential policy changes.
 
-## Phase 2 — Workload intelligence
-- Pure deterministic capacity calculator (unit tests covering 0/partial/full/overloaded time and timezone).
-- Overview with team/week filter, annotated capacity bars, risk alerts, missing-data states.
-- Recommendation engine with hard gates, rank and explanation, no-fit states.
-- Approval workflow with preview, transaction revalidation, idempotency, audit.
-- **Gate:** ten-person demonstration includes three overloaded people, clear alternatives, no automatic assignment.
+## Migration from the old milestone names
+Old M1-04 -> revised M1-04 (expanded input semantics). Old M1-05 rules recommendations -> M1-06 hybrid optimization. Old M1-06 approval/audit -> M1-07. Old M1-07 feedback -> M1-09a (still MVP). Old M1-08 optional AI -> M1-05 core intelligence (expanded). Old M1-09 release -> R1. Historical milestone claims remain historical; no retroactive claim of new scope completion.
 
-## Phase 3 — Employee experience and optional AI
-- My Work screen, blockers and estimate-change requests.
-- AI adapter `disabled` default; optional local Ollama, optional BYO key; task parsing only as draft plus opt-in summarization.
-- Strict data minimization and schema-validated output. Graceful fallback when offline.
-- **Gate:** core flow continues with AI completely disabled; employee can correct misleading data.
+## Immediate execution plan
+1. Reconcile requirements, architecture, data/API direction, security, FDS and milestone criteria with the corrected vision; record source-backed gap review.
+2. Implement M1-04a pure weekly calculations and immutable input/result contracts with deterministic tests. Do not add UI or pretend other M1-04 inputs are available. This is a bounded technical slice, not completion of the workload feature.
+3. M1-04b: expose scoped read models via each owner's public.py; fetch one consistent snapshot of people, approved availability and task allocations; manager view selects team members but includes all their commitments; employees own-only. Add real PostgreSQL HTTP tests and generated contracts. Build the workload view alongside UX-01 locale/theme foundation; no English-only feature completion claim.
+4. M1-04c: design additive versioned capacity/remaining-effort/commitment records with explicit no-double-counting and unknown-data semantics; migrate without backfilling invented employee facts; document policy before implementation.
+5. M1-05: deterministic fake provider for contract testing plus an evaluated local-model adapter. Validate structured output, scope, provenance and clarification. User reviews input proposals before they influence committed plans; unconfirmed scenarios stay labeled hypothetical. No external service enabled implicitly.
+6. M1-06: benchmark a simple bounded optimizer on fictional team fixtures; compare feasible alternatives with sustainability objective and actual transfer/dependency constraints. Evaluate a solver only when evidence warrants a dependency.
+7. M1-07 is the first point where assignments can be changed; approvals depend on deterministic revalidation and audit. Deliver basic feedback by M1-09a before release.
 
-## Phase 4 — UX polish, hardening and open source
-- Teams-like navigation / Apple-like polish without copying assets; responsive 375/768/1280 and RTL prep, dark mode, keyboard and reduced motion.
-- Sample/demo data, empty/error/success/permission states, backup/recovery docs, threat review, dependency/license audit, release notes.
-- Security review of auth/tenant/approval, CI matrix, automated E2E of main flow, Docker production guide and README.
-- **Gate:** reproducible third-party self-host, tests pass, license/dependency review complete, public repo docs correct.
+## Approval gates and decisions to prepare
+The owner has authorized the hybrid vision and additive compatible work. Keep the existing modular monolith and provider-neutral interfaces. Before a major architecture/deployment change, destructive migration, new paid service/expense, external employee-data flow, material RBAC expansion, automatic-learning policy or hard-constraint override: document a concrete proposal, alternatives, security/product/cost impact and migration/rollback plan, then request approval. Do not turn routine implementation choices into repeated permission prompts. Current work uses no new provider, solver dependency, background infrastructure, permission role or destructive migration.
 
-## Global acceptance tests
-1. Create org -> invite team -> enter verified skills and task-work hours.
-2. Create 10 employee profiles and seeded tasks; show 3 potentially over capacity based on demo estimates.
-3. Find appropriate alternative for 6-hour finance task, decline inappropriate candidates.
-4. Manager confirms; task assigned once; audit logged.
-5. Employee updates status/flags incorrect estimate; dashboard reflects permitted change.
-6. Org A unable to view or mutate any Org B records with direct API requests.
-7. AI turned off: same deterministic capacity/recommendation results.
-8. AI times out: show useful fallback, no lost task data.
-9. Key tasks navigable via keyboard and screen reader; 375px responsive check.
-10. Install by following docs on fresh environment; backup/restore instructions viable.
-
-## Change management
-Before each implementation task: read specs; confirm target contract; write failing tests for core invariants; implement smallest coherent slice; run relevant tests, update docs; checkpoint git and handoff. Keep status TODO until verified, never claim completed due to intended code alone.
+## Validation and handoff
+Read actual source and run baseline checks. Write targeted failing tests before rules; test on real PostgreSQL for persistence/API changes. Run lint/types/boundaries/contracts and relevant unit/component/integration checks, then full suites and CI on authorized pushes. Record exact results and remaining usability gaps. Handoff uses existing PROGRESS/HANDOFF/SESSION_LOG/DECISIONS files locally; never commit the prohibited agent files or attribution lines. No feature is DONE merely because a mock or document exists.

@@ -2,9 +2,9 @@
 
 # Falay — Workload Intelligence
 
-**Work. Beautifully balanced.** An open-source, self-hostable team-capacity and explainable task-assignment tool by **Zorvak Labs**. Falay (فلي) is inspired by the Emirati *aflaj* — channels that distribute water fairly; the flowing F stands for the balanced distribution of work.
+**Work. Beautifully balanced.** An open-source, self-hostable **AI-powered Workload Intelligence Platform** by **Zorvak Labs**. Falay (فلي) is inspired by the Emirati *aflaj* — channels that distribute water fairly; the flowing F stands for the balanced distribution of work.
 
-**Status: milestone M0 (foundation) in progress. Product features are NOT implemented yet.**
+**Status: M0 and M1-01–03 are implemented (authentication, people/availability, tasks/effort). M1-04a weekly calculation contracts are tested; workload API/UI remains pending. The revised AI-core roadmap is in development; AI analysis, optimization, approval and the bilingual MVP are not yet delivered.**
 
 ## Local development
 
@@ -66,24 +66,27 @@ docs/                  product, design, architecture, engineering
 One fully free/open-source, self-hostable product. No paid edition, feature gates, or mandatory paid AI. Target initial teams: roughly 5–30 people. Build the responsive web MVP first; prepare APIs and boundaries for eventual mobile (iOS/Android) and desktop clients. The interface takes inspiration from Microsoft Teams' organized collaboration/workspace navigation and Apple's Human Interface Guidelines' clarity, restraint and accessibility. Do not clone trade dress or use their assets.
 
 ## Documentation
+- `docs/product/PRODUCT_VISION.md` — corrected master intent and long-term product map
+- `docs/architecture/AI_ARCHITECTURE.md` — provider-neutral AI, validation and optimization contracts
+- `docs/engineering/VISION_ALIGNMENT_REVIEW.md` — source-backed gaps and additive changes
 - `docs/design/brand/falay-brand-reference-v1.png` — brand reference (identity, palette, typography)
 1. `docs/product/PRODUCT_REQUIREMENTS.md` — vision, roles, workflows, success measures
 2. `docs/product/MVP_SPECIFICATION.md` — precise MVP feature scope and acceptance criteria
 3. `docs/design/UI_UX_DESIGN_SYSTEM.md` — visual direction, tokens, responsiveness, UX
 4. `docs/architecture/ARCHITECTURE.md` — modular structure, future platforms
 5. `docs/architecture/DATABASE_SCHEMA.md` and `docs/architecture/API_CONTRACTS.md`
-6. `docs/engineering/RECOMMENDATION_ENGINE.md` — deterministic eligibility and scoring
+6. `docs/engineering/RECOMMENDATION_ENGINE.md` — hybrid intelligence, feasibility and sustainability objectives
 7. `docs/engineering/IMPLEMENTATION_PLAN.md` — executable delivery sequence
 
-Only the M0 foundation is built; any mockup, numbers or sample people appearing in these documents are **illustrative demo data**, not employee-performance findings.
+Implementation status is described above and in CHANGELOG.md. Examples, mockups and sample people are **fictional demonstration data**, not employee-performance findings. The revised MVP release gate includes actual AI-enabled flows, human approval, basic feedback, Arabic/English and light/dark—not just task CRUD.
 
 ## Product invariants
 - Human approves every assignment/reassignment. The engine only recommends.
 - Skills are user-entered or manager-verified; never asserted from passive surveillance.
 - Capacity is scheduled effort relative to available task hours, NOT an individual productivity or performance score.
-- Core works without an LLM. AI augments parsing/explanation through replaceable adapters.
+- AI meaningfully contributes structured task/context/effort analysis to validated optimization. Deterministic calculations and human approval enforce constraints. When AI is unavailable, the app must clearly label its reduced deterministic fallback.
 - Transparent explanations, tenant isolation, auditability, employee estimate feedback.
-- Responsive, accessible, localization/RTL-ready UI; reusable server API for future clients.
+- Required MVP: responsive, accessible Arabic RTL/English LTR and light/dark UI; reusable server API for future clients.
 
 ## Licensing
 Recommended starting intent: Apache-2.0, subject to validating dependencies, third-party assets and contributor policies. Do not assume the final LICENSE has been legally approved. A proposed `LICENSE_INTENT.md` is provided; include the official license text before public release.
