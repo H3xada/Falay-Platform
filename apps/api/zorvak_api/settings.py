@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     ai_provider: Literal["disabled", "local", "byo-key"] = "disabled"
     database_url: str | None = None
     enable_api_docs: bool | None = None
+    session_ttl_hours: int = Field(default=12, ge=1, le=24 * 30)
+    allow_registration: bool = True
 
     @property
     def cors_origin_list(self) -> list[str]:

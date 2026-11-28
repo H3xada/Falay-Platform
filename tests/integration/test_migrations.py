@@ -10,7 +10,15 @@ from sqlalchemy import create_engine, inspect
 from tests.conftest import alembic_config
 from zorvak_api.schema_registry import load_metadata
 
-TABLES = {"organizations", "users", "memberships", "teams", "team_members"}
+TABLES = {
+    "organizations",
+    "users",
+    "memberships",
+    "teams",
+    "team_members",
+    "auth_sessions",
+    "invitations",
+}
 
 
 def test_upgrade_downgrade_upgrade_roundtrip(empty_database: str) -> None:
@@ -46,7 +54,7 @@ def test_every_tenant_table_has_indexed_organization_id(empty_database: str) -> 
     engine = create_engine(empty_database)
     try:
         insp = inspect(engine)
-        for table in TABLES - {"organizations", "users"}:
+        for table in TABLES - {"organizations", "users", "auth_sessions"}:
             cols = {c["name"]: c for c in insp.get_columns(table)}
             assert "organization_id" in cols, table
             assert cols["organization_id"]["nullable"] is False, table

@@ -15,12 +15,45 @@ from sqlalchemy.orm import Session
 
 from backend.modules.employees.infrastructure import team_repository as teams
 from backend.modules.employees.infrastructure.tables import teams as teams_table
-from backend.modules.identity.infrastructure.user_repository import (
-    create_user,
-    find_user_id_by_email,
-)
-from backend.modules.organizations.infrastructure import repository as orgs
+from backend.modules.identity.infrastructure.sql_store import SqlIdentityStore
+from backend.modules.organizations.domain.models import Role
+from backend.modules.organizations.infrastructure.sql_store import SqlOrganizationsStore
+from backend.modules.organizations.infrastructure.tables import memberships as memberships_table
 from backend.shared.contracts.tenancy import TenantScope
+
+
+def create_user(session: Session, email: str) -> uuid.UUID:
+    return SqlIdentityStore(session).create_user(email, "not-a-real-hash").id
+
+
+def find_user_id_by_email(session: Session, email: str) -> uuid.UUID | None:
+    user = SqlIdentityStore(session).get_user_by_email(email)
+    return user.id if user else None
+
+
+class _Orgs:
+    """Thin adapter so the tests read naturally."""
+
+    @staticmethod
+    def create_organization(session: Session, name: str) -> TenantScope:
+        return TenantScope(SqlOrganizationsStore(session).create_organization(name, "UTC").id)
+
+    @staticmethod
+    def add_membership(
+        session: Session, scope: TenantScope, user_id: uuid.UUID, role: str
+    ) -> uuid.UUID:
+        return SqlOrganizationsStore(session).add_membership(scope, user_id, Role(role)).id
+
+    @staticmethod
+    def get_membership(session: Session, scope: TenantScope, membership_id: uuid.UUID) -> object:
+        return SqlOrganizationsStore(session).get_membership(scope, membership_id)
+
+    @staticmethod
+    def list_memberships(session: Session, scope: TenantScope) -> list:  # type: ignore[type-arg]
+        return SqlOrganizationsStore(session).list_memberships(scope)
+
+
+orgs = _Orgs()
 
 
 @dataclass
@@ -104,7 +137,14 @@ def test_integrity_constraints(db_session: Session) -> None:
         orgs.add_membership(db_session, scope, user_id, "manager")  # one per org
 
     with pytest.raises(IntegrityError), db_session.begin_nested():
-        orgs.add_membership(db_session, scope, create_user(db_session, "x@example.test"), "owner")
+        db_session.execute(
+            insert(memberships_table).values(
+                id=uuid.uuid4(),
+                organization_id=scope.organization_id,
+                user_id=create_user(db_session, "x@example.test"),
+                role="owner",  # not a valid role: the DB CHECK constraint must reject it
+            )
+        )
 
     with pytest.raises(IntegrityError), db_session.begin_nested():
         db_session.execute(

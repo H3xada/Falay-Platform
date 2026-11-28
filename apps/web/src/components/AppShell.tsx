@@ -1,16 +1,79 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, type ReactNode } from "react";
 
 import { ApiStatus } from "@/components/ApiStatus";
 import { BrandMark } from "@/components/BrandMark";
 import { Icon } from "@/components/Icon";
+import { Alert, Button } from "@/components/ui";
 import { NAV_ITEMS, isActive } from "@/lib/navigation";
+import { useSession } from "@/lib/session";
+
+/** Routes that work without a session (they render without the app chrome). */
+export const PUBLIC_ROUTES = ["/sign-in", "/invite"];
+
+function isPublic(pathname: string): boolean {
+  return PUBLIC_ROUTES.some((r) => pathname === r || pathname.startsWith(`${r}/`));
+}
+
+function WorkspaceSwitcher() {
+  const { me, workspace, selectWorkspace } = useSession();
+  const list = me?.workspaces ?? [];
+  if (!workspace) {
+    return (
+      <div className="workspace-switcher">
+        <span className="workspace-switcher__label">Workspace</span>
+        <span className="workspace-switcher__value">None yet</span>
+      </div>
+    );
+  }
+  if (list.length < 2) {
+    return (
+      <div className="workspace-switcher">
+        <span className="workspace-switcher__label">Workspace · {workspace.role}</span>
+        <span className="workspace-switcher__value">{workspace.name}</span>
+      </div>
+    );
+  }
+  return (
+    <label className="workspace-switcher">
+      <span className="workspace-switcher__label">Workspace · {workspace.role}</span>
+      <select
+        className="workspace-switcher__select"
+        value={workspace.organization_id}
+        onChange={(e) => selectWorkspace(e.target.value)}
+      >
+        {list.map((w) => (
+          <option key={w.organization_id} value={w.organization_id}>
+            {w.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "/";
+  const router = useRouter();
+  const session = useSession();
+  const publicRoute = isPublic(pathname);
+
+  useEffect(() => {
+    if (!publicRoute && session.status === "signed-out") {
+      router.replace(`/sign-in?next=${encodeURIComponent(pathname)}`);
+    }
+  }, [publicRoute, session.status, pathname, router]);
+
+  if (publicRoute) {
+    return (
+      <main id="main" className="auth-layout" tabIndex={-1}>
+        {children}
+      </main>
+    );
+  }
 
   return (
     <div className="shell">
@@ -26,10 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </span>
         </Link>
 
-        <div className="workspace-switcher" aria-label="Current workspace">
-          <span className="workspace-switcher__label">Workspace</span>
-          <span className="workspace-switcher__value">Not signed in</span>
-        </div>
+        <WorkspaceSwitcher />
 
         <nav aria-label="Primary" className="sidebar__nav">
           <ul>
@@ -52,12 +112,36 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
 
         <div className="sidebar__footer">
+          {session.me && (
+            <div className="account">
+              <span className="account__email" title={session.me.email}>
+                {session.me.email}
+              </span>
+              <Button variant="quiet" onClick={() => void session.signOut()}>
+                Sign out
+              </Button>
+            </div>
+          )}
           <ApiStatus />
         </div>
       </aside>
 
       <main id="main" className="content" tabIndex={-1}>
-        {children}
+        {session.status === "offline" ? (
+          <Alert>
+            Falay can&apos;t reach its server right now. Your data is safe; check the connection and{" "}
+            <button type="button" className="link-button" onClick={() => void session.refresh()}>
+              try again
+            </button>
+            .
+          </Alert>
+        ) : session.status === "signed-in" ? (
+          children
+        ) : (
+          <p className="muted" role="status">
+            Loading…
+          </p>
+        )}
       </main>
 
       <nav aria-label="Primary mobile" className="bottom-nav">

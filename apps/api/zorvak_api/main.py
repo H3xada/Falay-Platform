@@ -4,9 +4,14 @@ This assembly wires module routers under ``/api/v1``. Business rules live in
 ``backend.modules``; nothing here computes workload or recommendations.
 """
 
+from datetime import timedelta
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.modules.identity import public as identity
+from backend.modules.organizations import public as organizations
+from backend.shared.infrastructure.db import make_engine, make_session_factory
 from zorvak_api import system
 from zorvak_api.errors import ERROR_RESPONSES, install_error_handlers
 from zorvak_api.middleware import RequestIdMiddleware, SecurityHeadersMiddleware
@@ -33,11 +38,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_origins=settings.cors_origin_list,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PATCH", "DELETE"],
-        allow_headers=["Content-Type", "Authorization", "Idempotency-Key", "X-Request-ID"],
+        allow_headers=[
+            "Content-Type",
+            "Authorization",
+            "Idempotency-Key",
+            "X-Request-ID",
+            "X-CSRF-Token",
+        ],
         expose_headers=["X-Request-ID"],
     )
     install_error_handlers(app)
+
+    if settings.database_url:
+        app.state.session_factory = make_session_factory(make_engine(settings.database_url))
+    app.state.auth_config = identity.AuthConfig(
+        session_ttl=timedelta(hours=settings.session_ttl_hours),
+        secure_cookies=settings.env == "production",
+        allow_registration=settings.allow_registration,
+    )
+
     app.include_router(system.router, prefix=API_PREFIX)
+    app.include_router(identity.router, prefix=API_PREFIX)
+    app.include_router(organizations.router, prefix=API_PREFIX)
     return app
 
 

@@ -16,11 +16,19 @@ uv sync                       # Python deps into .venv
 pnpm install                  # web deps
 ```
 
-Run the API (http://127.0.0.1:8000/api/v1/health, docs at `/api/v1/docs`):
+Start a database. Without Docker, an embedded PostgreSQL works (applies migrations and prints the URL to use; stop it with Ctrl+C):
+
+```bash
+uv run python scripts/dev_postgres.py
+```
+
+Run the API with that URL set as `ZORVAK_DATABASE_URL` (http://127.0.0.1:8000/api/v1/health, docs at `/api/v1/docs`):
 
 ```bash
 uv run uvicorn zorvak_api.main:app --reload --host 127.0.0.1 --port 8000
 ```
+
+With your own PostgreSQL instead, set `ZORVAK_DATABASE_URL` and run `uv run alembic upgrade head` first.
 
 Run the web app (http://localhost:3000):
 

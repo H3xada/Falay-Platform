@@ -20,8 +20,16 @@ from backend.shared.contracts.errors import (
 
 logger = logging.getLogger("zorvak.api")
 
+# Generic framework HTTP errors (e.g. unknown route) map to one code per status.
 _CODE_FOR_STATUS: dict[int, ErrorCode] = {
-    status: code for code, status in reversed(list(HTTP_STATUS_FOR_CODE.items()))
+    400: ErrorCode.VALIDATION_ERROR,
+    401: ErrorCode.UNAUTHENTICATED,
+    403: ErrorCode.FORBIDDEN,
+    404: ErrorCode.NOT_FOUND,
+    405: ErrorCode.METHOD_NOT_ALLOWED,
+    409: ErrorCode.CONFLICT,
+    429: ErrorCode.RATE_LIMITED,
+    503: ErrorCode.SERVICE_UNAVAILABLE,
 }
 
 
@@ -75,5 +83,13 @@ def install_error_handlers(app: FastAPI) -> None:
 
 ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     status: {"model": ErrorResponse, "description": desc}
-    for status, desc in [(400, "Validation error"), (404, "Not found"), (500, "Internal error")]
+    for status, desc in [
+        (400, "Validation error"),
+        (401, "Not authenticated"),
+        (403, "Forbidden"),
+        (404, "Not found"),
+        (409, "Conflict"),
+        (429, "Rate limited"),
+        (500, "Internal error"),
+    ]
 }

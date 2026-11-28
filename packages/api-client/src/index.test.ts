@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createZorvakClient, fetchHealth } from "./index";
+import { createZorvakClient, describeError, fetchHealth } from "./index";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -27,5 +27,44 @@ describe("createZorvakClient", () => {
     );
     const client = createZorvakClient({ baseUrl: "http://api.test", fetch: fetchMock });
     await expect(fetchHealth(client)).rejects.toThrow("API health check failed");
+  });
+});
+
+describe("csrf middleware", () => {
+  it("adds X-CSRF-Token only to unsafe requests", async () => {
+    const seen: Array<[string, string | null]> = [];
+    const fetchMock = vi.fn(async (req: Request) => {
+      seen.push([req.method, req.headers.get("X-CSRF-Token")]);
+      return jsonResponse({ status: "ok", version: "0.1.0" });
+    });
+    const client = createZorvakClient({
+      baseUrl: "http://api.test",
+      fetch: fetchMock,
+      getCsrfToken: () => "csrf-123",
+    });
+    await client.GET("/api/v1/health");
+    await client.POST("/api/v1/auth/logout");
+    expect(seen).toEqual([
+      ["GET", null],
+      ["POST", "csrf-123"],
+    ]);
+  });
+});
+
+describe("describeError", () => {
+  it("extracts field errors from the envelope", () => {
+    const parsed = describeError({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "bad",
+        details: { fields: [{ loc: ["body", "password"], message: "too short" }] },
+      },
+    });
+    expect(parsed).toEqual({
+      code: "VALIDATION_ERROR",
+      message: "bad",
+      fields: [{ field: "password", message: "too short" }],
+    });
+    expect(describeError(undefined).code).toBe("UNKNOWN");
   });
 });

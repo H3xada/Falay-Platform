@@ -1,14 +1,13 @@
-import { PlannedPage } from "@/components/PlannedPage";
+import { MembersPanel } from "@/components/MembersPanel";
+import { PageHeader } from "@/components/PageHeader";
 
 export const metadata = { title: "Settings" };
 
 export default function Page() {
   return (
-    <PlannedPage
-      title="Settings"
-      description="Workspace, members, schedules and optional AI."
-      task="M1-01"
-      summary="Workspace members and roles, timezone, thresholds and AI (disabled by default)."
-    />
+    <>
+      <PageHeader title="Settings" description="Workspace members and their roles." />
+      <MembersPanel />
+    </>
   );
 }

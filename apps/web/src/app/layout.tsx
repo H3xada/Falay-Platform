@@ -6,6 +6,7 @@ import { IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { AppShell } from "@/components/AppShell";
+import { SessionProvider } from "@/lib/session";
 
 // Brand typography: Inter (UI, English) and IBM Plex Sans Arabic (Arabic UI). Both are
 // SIL Open Font License fonts, self-hosted by next/font at build time.
@@ -42,7 +43,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" dir="ltr" className={`${inter.variable} ${plexArabic.variable}`}>
       <body>
-        <AppShell>{children}</AppShell>
+        <SessionProvider>
+          <AppShell>{children}</AppShell>
+        </SessionProvider>
       </body>
     </html>
   );
