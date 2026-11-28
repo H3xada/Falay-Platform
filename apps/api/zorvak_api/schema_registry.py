@@ -13,6 +13,7 @@ def load_metadata() -> MetaData:
     import backend.modules.availability.infrastructure.tables
     import backend.modules.employees.infrastructure.tables
     import backend.modules.identity.infrastructure.tables
-    import backend.modules.organizations.infrastructure.tables  # noqa: F401
+    import backend.modules.organizations.infrastructure.tables
+    import backend.modules.tasks.infrastructure.tables  # noqa: F401
 
     return metadata

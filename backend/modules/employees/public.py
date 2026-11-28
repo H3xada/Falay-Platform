@@ -3,7 +3,27 @@
 Other modules may import ONLY from this file (enforced by scripts/check_boundaries.py).
 """
 
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
 from backend.modules.employees.api.routes import router
 from backend.modules.employees.domain.models import SkillStatus
+from backend.modules.employees.infrastructure.sql_store import SqlEmployeesStore
+from backend.shared.contracts.errors import DomainError, ErrorCode
+from backend.shared.contracts.tenancy import TenantScope
 
-__all__ = ["SkillStatus", "router"]
+
+def validate_task_references(
+    session: Session, scope: TenantScope, team_id: UUID | None, skill_ids: list[UUID]
+) -> None:
+    """Validate canonical references without exposing employees' private tables."""
+    store = SqlEmployeesStore(session)
+    if team_id is not None and store.get_team(scope, team_id) is None:
+        raise DomainError(ErrorCode.NOT_FOUND, "Team not found")
+    for skill_id in skill_ids:
+        if store.get_skill(scope, skill_id) is None:
+            raise DomainError(ErrorCode.NOT_FOUND, "Skill not found")
+
+
+__all__ = ["SkillStatus", "router", "validate_task_references"]

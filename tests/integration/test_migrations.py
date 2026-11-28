@@ -11,6 +11,10 @@ from tests.conftest import alembic_config
 from zorvak_api.schema_registry import load_metadata
 
 TABLES = {
+    "tasks",
+    "task_allocations",
+    "task_required_skills",
+    "task_assignments",
     "organizations",
     "users",
     "memberships",

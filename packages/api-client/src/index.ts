@@ -28,6 +28,10 @@ export type TimeOff = Schemas["TimeOffOut"];
 export type TimeOffKind = Schemas["TimeOffKind"];
 export type Holiday = Schemas["HolidayOut"];
 export type WeekAvailability = Schemas["WeekAvailabilityOut"];
+export type Task = Schemas["Task"];
+export type TaskContent = Schemas["TaskContent"];
+export type TaskStatus = Schemas["TaskStatus"];
+export type Priority = Schemas["Priority"];
 
 export interface ClientOptions {
   baseUrl: string;

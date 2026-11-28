@@ -15,6 +15,7 @@ All routes prefixed `/api/v1`. JSON over HTTPS; OpenAPI spec automatically gener
 | GET /organizations/{org_id}/skills | member | skill directory |
 | POST /organizations/{org_id}/tasks | manager | create task |
 | GET /organizations/{org_id}/tasks | member scoped | list/search/filter |
+| GET /organizations/{org_id}/tasks/{id} | member scoped | task details (employees: own active assignment only) |
 | PATCH /organizations/{org_id}/tasks/{id} | authorized | editable task fields/status; optimistic version |
 | GET /organizations/{org_id}/capacity?week=YYYY-MM-DD&team_id= | manager scoped | weekly capacity summary |
 | GET /organizations/{org_id}/my-work | employee | own tasks/estimated hours |
@@ -56,4 +57,14 @@ Values shown are fictional demonstration values; implementation calculates actua
 - `decisions` revalidates all eligibility and active version under transaction; requires idempotency key and explicit actor.
 - Never put raw secrets or sensitive free-text employee notes in AI responses/logs.
 - Plan authentication for future mobile/desktop public clients; do not embed privileged backend keys.
+
+## Implemented task contract (M1-03)
+- Task create/get/patch/list are implemented. Status values are `backlog`, `to_do`, `in_progress`, `blocked`, `done`; priority values are `low`, `normal`, `high`, `urgent`.
+- Admins/managers create and edit tasks workspace-wide. Employees list/read only their own actively assigned tasks and can PATCH only `status` plus the required `version`. Other tasks and foreign workspace/team/skill identifiers return 404. Unknown request fields, including assignment/owner fields, return field-specific 400 errors.
+- PATCH requires the last observed positive integer `version`; successful edits increment it. A parent-row lock and conditional version update protect concurrent edits; stale input returns 409 `VERSION_CONFLICT`. Nullable dates, team and estimate can be explicitly cleared; omitted fields remain unchanged. Skill and allocation lists replace their prior values when supplied.
+- `effort_estimate_hours`: positive decimal with at most two fractional digits, or null (estimate needed). Hour values serialize as decimal strings. Dates require explicit timezone offsets. `due_at >= start_at` when both are present.
+- `allocations`: explicit `{week_start_date, planned_hours}` entries, distinct workspace-local Mondays, nonnegative hours with at most two fractional digits. A known estimate is required before allocating; the sum must not exceed it. Empty allocations mean unscheduled, never an implicit allocation of the full estimate in every week. No automatic selected-week default exists before the capacity planner.
+- List query: `search` (literal case-insensitive title substring), `status`, `priority`, `team_id`, `view=all|mine|unassigned|estimate_needed`, `sort=due_at|title|effort|status`, `limit` (1–100, default 100), `offset` (default 0). Sorting is ascending, nulls last, stable task-ID tie-break. Employee visibility always applies, regardless of query filters.
+- The UI uses **Estimate needed** in place of an unimplemented risk analysis. Capacity risks and recommendation actions arrive in M1-04/M1-05. Task deletion and estimate-feedback APIs are not part of this slice.
+- Assignment history schema exists to enforce ownership and preserve approval facts, but there is no assignment HTTP operation or public assignment-writing interface. The future M1-06 approval use case must own every assignment change, lock/version the task, and write its audit record in the same transaction.
 - Add contract/snapshot tests to CI and migration notice for breaking changes.

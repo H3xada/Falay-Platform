@@ -33,3 +33,8 @@ All tenant-owned tables have `organization_id UUID NOT NULL` with indexing, fore
 
 ## Migration plan
 Create identity/workspaces → teams/skills/schedules → tasks/allocations → recommendation snapshot + approval/audit; seed **only fictional demo data** in dev. Add migration test: up, basic insert/query, integrity/tenant check, rollback or documented forward fix. Use UTC and explicit local-week conversion.
+
+### M1-03 implementation
+Migration `0004_tasks` adds `tasks`, `task_required_skills`, `task_allocations` and the approval-only `task_assignments` history schema. Every table has an indexed organization foreign key; composite foreign keys enforce same-workspace teams, skills, tasks, assignees and approvers. Only one active assignment per task is permitted by a partial unique index; inactive historical rows remain valid. No application assignment writer is exposed yet.
+
+Hours use `NUMERIC(9,2)`. Database checks cover positive estimates, nonnegative allocations, Monday dates, valid statuses/priorities, ordered timestamps, nonblank titles and positive versions. Allocation totals are validated against the merged task state under a task-row lock in the application transaction (not a cross-row SQL CHECK). Requirements and allocations are replaced atomically with task edits. Downgrade removes the four new tables and their data; back up before downgrading.

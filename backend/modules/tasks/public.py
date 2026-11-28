@@ -1,6 +1,5 @@
-"""Public interface of the tasks module.
+"""Public tasks API; assignment writes are intentionally not exposed."""
 
-Other modules may import ONLY from this file (enforced by scripts/check_boundaries.py).
-"""
+from backend.modules.tasks.api.routes import router
 
-__all__: list[str] = []
+__all__ = ["router"]
