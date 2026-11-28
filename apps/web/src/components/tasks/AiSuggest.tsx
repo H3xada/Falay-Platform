@@ -12,9 +12,11 @@ type Proposal = NonNullable<TaskAnalysis["proposal"]>;
 
 /** Asks the configured AI for a reviewable suggestion. Nothing is applied unless the user
  * presses a "Use" button, and nothing is saved until the task form is saved. */
-export function AiSuggest({ orgId, title, description, skills, disabled, onUseEstimate, onAddSkills }: {
+export function AiSuggest({ orgId, title, description, skills, disabled, onUseEstimate, onAddSkills, onProposal }: {
   orgId: string; title: string; description: string; skills: Skill[]; disabled: boolean;
   onUseEstimate: (hours: string) => void; onAddSkills: (ids: string[]) => void;
+  /** The current suggestion (id and hour range), or null when there is none. */
+  onProposal?: (proposal: { id: string; low: number; high: number } | null) => void;
 }) {
   const t = useT();
   const { locale } = usePreferences();
@@ -37,13 +39,16 @@ export function AiSuggest({ orgId, title, description, skills, disabled, onUseEs
   }
 
   async function ask() {
-    setBusy(true); setError(null); setResult(null);
+    setBusy(true); setError(null); setResult(null); onProposal?.(null);
     try {
       const r = await getApiClient().POST("/api/v1/organizations/{org_id}/ai/task-analysis", {
         params: { path: { org_id: orgId } }, body: { title, description, locale },
       });
-      if (r.data) setResult(r.data);
-      else setError(describeError(r.error).message);
+      if (r.data) {
+        setResult(r.data);
+        const p = r.data.proposal;
+        if (p && r.data.id) onProposal?.({ id: r.data.id, low: Number(p.effort_low_hours), high: Number(p.effort_high_hours) });
+      } else setError(describeError(r.error).message);
     } catch {
       setError(t("Could not reach the server. Check your connection and try again.", "تعذّر الوصول إلى الخادم. تحقق من الاتصال وحاول مرة أخرى."));
     } finally {
@@ -51,8 +56,20 @@ export function AiSuggest({ orgId, title, description, skills, disabled, onUseEs
     }
   }
 
+  function dismiss() {
+    const id = result?.id;
+    setResult(null);
+    onProposal?.(null);
+    if (id) {
+      void getApiClient().POST("/api/v1/organizations/{org_id}/ai/proposals/{proposal_id}/review", {
+        params: { path: { org_id: orgId, proposal_id: id } }, body: { decision: "rejected" },
+      }).catch(() => undefined);
+    }
+  }
+
   const reasons: Record<string, string> = {
     unconfigured: t("AI is not set up.", "الذكاء الاصطناعي غير مُعدّ."),
+    disabled: t("AI is turned off for this workspace.", "الذكاء الاصطناعي متوقف في مساحة العمل هذه."),
     unavailable: t("The AI service did not respond.", "لم تستجب خدمة الذكاء الاصطناعي."),
     timed_out: t("The AI service took too long.", "استغرقت خدمة الذكاء الاصطناعي وقتاً طويلاً."),
     invalid_output: t("The AI answer could not be trusted, so it was discarded.", "تعذّر الوثوق بإجابة الذكاء الاصطناعي فتم تجاهلها."),
@@ -69,14 +86,14 @@ export function AiSuggest({ orgId, title, description, skills, disabled, onUseEs
         {t("No AI suggestion this time.", "لا يوجد اقتراح من الذكاء الاصطناعي هذه المرة.")} {reasons[result.fallback_reason ?? "unavailable"]} {t("You can fill in the details yourself.", "يمكنك تعبئة التفاصيل بنفسك.")}
       </Alert>}
       {result?.proposal && <ProposalView proposal={result.proposal} skills={skills}
-        onUseEstimate={onUseEstimate} onAddSkills={onAddSkills} />}
+        onUseEstimate={onUseEstimate} onAddSkills={onAddSkills} onDismiss={dismiss} />}
     </section>
   );
 }
 
-function ProposalView({ proposal, skills, onUseEstimate, onAddSkills }: {
+function ProposalView({ proposal, skills, onUseEstimate, onAddSkills, onDismiss }: {
   proposal: Proposal; skills: Skill[];
-  onUseEstimate: (hours: string) => void; onAddSkills: (ids: string[]) => void;
+  onUseEstimate: (hours: string) => void; onAddSkills: (ids: string[]) => void; onDismiss: () => void;
 }) {
   const t = useT();
   const { locale } = usePreferences();
@@ -114,6 +131,7 @@ function ProposalView({ proposal, skills, onUseEstimate, onAddSkills }: {
         <p>{[...known.map((s) => s.name), ...proposal.unmatched_skills.map((s) => `${s} (${t("not in your skill list", "ليست في قائمة المهارات")})`)].join(locale === "ar" ? "، " : ", ")}</p>
         {known.length > 0 && <Button variant="quiet" onClick={() => onAddSkills(known.map((s) => s.id))}>{t("Add these skills", "أضف هذه المهارات")}</Button>}
       </>}
+      <div><Button variant="quiet" onClick={onDismiss}>{t("Dismiss suggestion", "تجاهل الاقتراح")}</Button></div>
     </div>
   );
 }

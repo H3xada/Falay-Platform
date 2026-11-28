@@ -1,7 +1,7 @@
 "use client";
 
 import { describeError, type Task, type TaskContent, type TaskStatus, type Priority, type Skill, type Team } from "@zorvak/api-client";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { Alert, Button, Card, TextField } from "@/components/ui";
 import { getApiClient } from "@/lib/api";
@@ -55,6 +55,35 @@ export function TaskInspector({ orgId, task, canManage, skills, teams, onSaved, 
   const [busy, setBusy] = useState(false);
   const fieldError = (field: string) => error?.fields.find((f) => f.field === field)?.message;
   const [moreOpen, setMoreOpen] = useState(false);
+  const [aiChoice, setAiChoice] = useState<{ id: string; low: number; high: number; used: boolean } | null>(null);
+  const [source, setSource] = useState<{ state: string; low: string; high: string; at: string } | null>(null);
+
+  useEffect(() => {
+    if (!task || !canManage) return;
+    let live = true;
+    getApiClient().GET("/api/v1/organizations/{org_id}/ai/proposals", {
+      params: { path: { org_id: orgId }, query: { task_id: task.id } },
+    }).then((r) => {
+      const used = (Array.isArray(r.data) ? r.data : []).find((p) => p.review_state === "accepted" || p.review_state === "edited");
+      if (live && used?.proposal) {
+        setSource({ state: used.review_state, low: String(Number(used.proposal.effort_low_hours)), high: String(Number(used.proposal.effort_high_hours)), at: used.reviewed_at ?? used.created_at });
+      }
+    }).catch(() => undefined);
+    return () => { live = false; };
+  }, [orgId, task, canManage]);
+
+  /** After a save, record what the manager did with the AI suggestion (provenance). */
+  function recordAiUse(saved: Task) {
+    if (!aiChoice?.used) return;
+    const hours = saved.effort_estimate_hours == null ? null : Number(saved.effort_estimate_hours);
+    const body = hours == null
+      ? { decision: "accepted" as const, task_id: saved.id }
+      : { decision: hours >= aiChoice.low && hours <= aiChoice.high ? "accepted" as const : "edited" as const,
+          task_id: saved.id, effort_hours: String(hours) };
+    void getApiClient().POST("/api/v1/organizations/{org_id}/ai/proposals/{proposal_id}/review", {
+      params: { path: { org_id: orgId, proposal_id: aiChoice.id } }, body,
+    }).catch(() => undefined);
+  }
   const optionsSet = [description.trim() !== "", priority !== "normal", start !== "", teamId !== "", skillIds.length > 0, allocations.length > 0]
     .filter(Boolean).length;
 
@@ -79,8 +108,10 @@ export function TaskInspector({ orgId, task, canManage, skills, teams, onSaved, 
         : await client.POST("/api/v1/organizations/{org_id}/tasks", {
             params: { path: { org_id: orgId } }, body: content,
           });
-      if (result.data) onSaved(result.data);
-      else {
+      if (result.data) {
+        if (canManage) recordAiUse(result.data);
+        onSaved(result.data);
+      } else {
         const described = describeError(result.error);
         if (described.fields.some((f) => MORE_FIELDS.some((name) => f.field.startsWith(name)))) setMoreOpen(true);
         setError(described);
@@ -113,8 +144,12 @@ export function TaskInspector({ orgId, task, canManage, skills, teams, onSaved, 
             hint={t("Leave blank when an estimate is needed.", "اتركه فارغاً إذا لم يُقدَّر بعد.")} value={estimate} disabled={!canManage || busy}
             error={fieldError("effort_estimate_hours")} onChange={(e) => setEstimate(e.target.value)} />
           {canManage && <AiSuggest orgId={orgId} title={title} description={description} skills={skills} disabled={busy}
-            onUseEstimate={setEstimate}
-            onAddSkills={(ids) => { setSkillIds([...new Set([...skillIds, ...ids])]); setMoreOpen(true); }} />}
+            onProposal={(p) => setAiChoice(p && { ...p, used: false })}
+            onUseEstimate={(h) => { setEstimate(h); setAiChoice((c) => c && { ...c, used: true }); }}
+            onAddSkills={(ids) => { setSkillIds([...new Set([...skillIds, ...ids])]); setMoreOpen(true); setAiChoice((c) => c && { ...c, used: true }); }} />}
+          {source && <p className="muted">{source.state === "accepted"
+            ? t(`This estimate came from an AI suggestion (${source.low}–${source.high} h), accepted ${new Date(source.at).toLocaleDateString()}.`, `جاء هذا التقدير من اقتراح الذكاء الاصطناعي (${source.low}–${source.high} س)، قُبل في ${new Date(source.at).toLocaleDateString("ar")}.`)
+            : t(`This estimate was adjusted from an AI suggestion (${source.low}–${source.high} h) on ${new Date(source.at).toLocaleDateString()}.`, `عُدّل هذا التقدير من اقتراح الذكاء الاصطناعي (${source.low}–${source.high} س) في ${new Date(source.at).toLocaleDateString("ar")}.`)}</p>}
           {task && <TextField label={t("Hours left", "الساعات المتبقية")} type="number" min="0" step="0.01" max="9999999.99"
             hint={task.remaining_updated_at
               ? t(`How many hours of work are still left? Last updated ${new Date(task.remaining_updated_at).toLocaleDateString()}.`, `كم ساعة عمل متبقية؟ آخر تحديث ${new Date(task.remaining_updated_at).toLocaleDateString("ar")}.`)

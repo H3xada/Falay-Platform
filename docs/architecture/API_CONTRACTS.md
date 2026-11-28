@@ -94,6 +94,11 @@ Values shown are fictional demonstration values; implementation calculates actua
 - `POST /organizations/{org_id}/ai/settings/test` (admin): same body as PUT, nothing saved; runs one fixed fictional analysis through full validation → `{ok, reason, duration_ms, model}`. Rate limited with analyses.
 - Status/analysis use the workspace's settings; mode off → fallback reason `disabled`. Redirects are never followed for any provider call.
 
+## Implemented: AI proposal records and review (M1-05b, ADR-022)
+- `POST .../ai/task-analysis` now records the analysis and returns its `id` (also for fallbacks).
+- `POST /organizations/{org_id}/ai/proposals/{proposal_id}/review` (admin/manager): `{decision: accepted|edited|rejected, task_id?, effort_hours?}`. accepted/edited need a task in the same workspace; edited needs effort_hours; accepted effort_hours must be within the suggested range; rejected takes neither. Only `ai_assisted` proposals in state `proposed` can be reviewed (409 CONFLICT otherwise); unknown/foreign ids 404. Returns `ProposalRecord` (versions, review_state, reviewer, time, accepted hours, proposal).
+- `GET /organizations/{org_id}/ai/proposals?task_id=` (admin/manager): reviewed suggestions linked to the task, newest decision first.
+
 ## Revised intelligence contracts (planned, not exposed yet)
 - M1-04c capacity read extends the above with explicit remaining-effort/contracted-hours/commitment values, completeness and calculation basis. Unknown capacity is distinct from zero. Never label recorded plan as measured effort or AI analysis.
 - M1-05 task-analysis request/response is provider-neutral and scoped. Structured proposals include model/schema/input versions, evidence, complexity, effort ranges, assumptions, missing information and review state; no assignment side effects. Accepting a proposed field uses task version checks and task-owned writes. Existing /ai/parse-task outline may evolve into /ai/task-analyses before implementation; publish the chosen contract with tests rather than promise a running endpoint now.

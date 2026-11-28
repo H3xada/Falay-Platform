@@ -38,6 +38,7 @@ export type AIStatus = Schemas["AIStatus"];
 export type AISettings = Schemas["AISettingsOut"];
 export type AISettingsInput = Schemas["AISettingsIn"];
 export type AITestResult = Schemas["AITestResult"];
+export type ProposalRecord = Schemas["ProposalRecord"];
 
 export interface ClientOptions {
   baseUrl: string;

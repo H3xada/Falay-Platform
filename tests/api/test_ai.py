@@ -317,3 +317,115 @@ def test_a_key_from_another_server_secret_falls_back(
     )
     body = analyze(admin, org).json()
     assert body["fallback_reason"] == "unavailable"
+
+
+# --- Proposal records and human review (M1-05b) ---------------------------------------
+
+
+def make_task(user: Any, org: str) -> str:
+    r = user.post(f"/organizations/{org}/tasks", {"title": "Quarterly report", "description": ""})
+    assert r.status_code == 201, r.text
+    return str(r.json()["id"])
+
+
+def review(user: Any, org: str, proposal: str, body: dict[str, Any]) -> Any:
+    return user.post(f"/organizations/{org}/ai/proposals/{proposal}/review", body)
+
+
+@pytest.fixture
+def ai_on(app: Any) -> None:
+    app.state.ai_runtime.server_model = FakeModel(skill_keys=[])
+
+
+def test_every_analysis_is_recorded_even_a_fallback(workspace: Any, migrated_engine: Any) -> None:
+    from sqlalchemy import text
+
+    admin, org = workspace()
+    body = analyze(admin, org).json()
+    assert body["id"]
+    with migrated_engine.connect() as conn:
+        row = conn.execute(
+            text(
+                "SELECT mode, fallback_reason, review_state, length(input_digest) "
+                "FROM ai_task_proposals WHERE id = :id"
+            ),
+            {"id": body["id"]},
+        ).one()
+    assert tuple(row) == ("deterministic_fallback", "unconfigured", "proposed", 64)
+    assert review(admin, org, body["id"], {"decision": "rejected"}).status_code == 409
+
+
+def test_accepting_a_suggestion_records_provenance_on_the_task(workspace: Any, ai_on: None) -> None:
+    admin, org = workspace()
+    proposal = analyze(admin, org).json()
+    assert proposal["mode"] == "ai_assisted"
+    task = make_task(admin, org)
+    r = review(
+        admin, org, proposal["id"], {"decision": "accepted", "task_id": task, "effort_hours": "8"}
+    )
+    assert r.status_code == 200, r.text
+    record = r.json()
+    assert record["review_state"] == "accepted"
+    assert record["accepted_effort_hours"] == "8.00"
+    assert record["reviewed_by"] and record["reviewed_at"]
+    assert record["model"] == "fake-model"
+    assert record["schema_version"] == "task-analysis/1"
+    again = review(admin, org, proposal["id"], {"decision": "rejected"})
+    assert again.status_code == 409
+    assert again.json()["error"]["message"] == "This suggestion was already reviewed"
+    listed = admin.get(f"/organizations/{org}/ai/proposals", params={"task_id": task}).json()
+    assert [p["id"] for p in listed] == [proposal["id"]]
+    assert listed[0]["proposal"]["effort_low_hours"] == "6.00"
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ({"decision": "accepted", "effort_hours": "8"}, "Save the task"),
+        ({"decision": "accepted", "effort_hours": "12", "with_task": True}, "outside"),
+        ({"decision": "edited", "with_task": True}, "Enter the hours"),
+        ({"decision": "rejected", "with_task": True}, "cannot be linked"),
+    ],
+)
+def test_review_rules(workspace: Any, ai_on: None, body: dict[str, Any], message: str) -> None:
+    admin, org = workspace()
+    proposal = analyze(admin, org).json()["id"]
+    if body.pop("with_task", False):
+        body["task_id"] = make_task(admin, org)
+    r = review(admin, org, proposal, body)
+    assert r.status_code == 409
+    assert message in r.json()["error"]["message"]
+
+
+def test_edited_and_rejected_decisions(workspace: Any, ai_on: None) -> None:
+    admin, org = workspace()
+    task = make_task(admin, org)
+    edited = review(
+        admin,
+        org,
+        analyze(admin, org).json()["id"],
+        {"decision": "edited", "task_id": task, "effort_hours": "12"},
+    )
+    assert edited.json()["review_state"] == "edited"
+    rejected = review(admin, org, analyze(admin, org).json()["id"], {"decision": "rejected"})
+    assert rejected.json()["review_state"] == "rejected"
+    assert rejected.json()["task_id"] is None
+
+
+def test_review_is_scoped_to_managers_and_the_workspace(
+    workspace: Any, join: Any, ai_on: None
+) -> None:
+    admin, org = workspace()
+    proposal = analyze(admin, org).json()["id"]
+    employee = join(admin, org, "employee")
+    assert review(employee, org, proposal, {"decision": "rejected"}).status_code == 403
+    task = make_task(admin, org)
+    assert (
+        employee.get(f"/organizations/{org}/ai/proposals", params={"task_id": task}).status_code
+        == 403
+    )
+    other_admin, other_org = workspace("Other")
+    assert review(other_admin, other_org, proposal, {"decision": "rejected"}).status_code == 404
+    other_task = make_task(other_admin, other_org)
+    cross = review(admin, org, proposal, {"decision": "accepted", "task_id": other_task})
+    assert cross.status_code == 404

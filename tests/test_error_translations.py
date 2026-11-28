@@ -22,6 +22,7 @@ MESSAGE_CALLS = {
     "_envelope",
     "ValidationProblemError",
     "InvalidTextError",
+    "ReviewRuleError",
 }
 
 

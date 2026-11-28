@@ -69,6 +69,13 @@ ZORVAK_AI_MODEL=your-model-name
 
 **Privacy:** when enabled, the task title, description and your workspace's skill names are sent to the provider you configure, under that provider's terms. No names, schedules, leave or workload of people are sent. A local model keeps everything on your own server. Suggestions are never applied automatically.
 
+To measure how well a model does on fictional Arabic and English tasks:
+
+```bash
+uv run python scripts/evaluate_ai.py                      # uses ZORVAK_AI_* from .env
+uv run python scripts/evaluate_ai.py --provider openai_compatible --base-url http://localhost:11434/v1 --model llama3.2
+```
+
 ## Repository layout
 
 ```

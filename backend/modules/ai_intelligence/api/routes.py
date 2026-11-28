@@ -1,5 +1,7 @@
 from datetime import datetime
+from decimal import Decimal
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -11,12 +13,20 @@ from backend.modules.ai_intelligence.domain.analysis import (
     SkillRef,
     TaskAnalysis,
 )
+from backend.modules.ai_intelligence.domain.review import (
+    Decision,
+    ProposalRecord,
+    ReviewRuleError,
+    check_decision,
+    input_digest,
+)
 from backend.modules.ai_intelligence.domain.settings import (
     Preset,
     Protocol,
     SettingsMode,
     WorkspaceAISettings,
 )
+from backend.modules.ai_intelligence.infrastructure.proposal_store import SqlProposalStore
 from backend.modules.ai_intelligence.infrastructure.providers import ANTHROPIC_DEFAULT_URL
 from backend.modules.ai_intelligence.infrastructure.runtime import AIRuntime
 from backend.modules.ai_intelligence.infrastructure.settings_store import SqlAISettingsStore
@@ -27,6 +37,7 @@ from backend.modules.ai_intelligence.infrastructure.url_guard import (
 )
 from backend.modules.employees.public import list_skills
 from backend.modules.organizations.public import Access, OrgAccess, Role, require_people_manager
+from backend.modules.tasks.public import task_exists
 from backend.shared.contracts.errors import DomainError, ErrorCode
 from backend.shared.infrastructure.web import DbSession
 
@@ -241,7 +252,8 @@ def test_settings(
 def analyze(
     body: TaskAnalysisRequest, access: OrgAccess, db: DbSession, request: Request
 ) -> TaskAnalysis:
-    """Propose a structured analysis of a task draft. Nothing is saved or applied."""
+    """Propose a structured analysis of a task draft. It is recorded with its versions so a
+    later human decision keeps provenance, but nothing on the task changes."""
     require_people_manager(access)
     rt = runtime(request)
     model, reason = rt.model_for(SqlAISettingsStore(db).get(access.scope.organization_id))
@@ -249,7 +261,7 @@ def analyze(
     db.rollback()  # never hold a database transaction open during a model call
     if model is not None:
         _check_rate(rt, access)
-    return analyze_task(
+    result = analyze_task(
         model,
         title=body.title,
         description=body.description,
@@ -257,6 +269,56 @@ def analyze(
         locale=body.locale,
         no_model_reason=reason,
     )
+    digest = input_digest(body.title, body.description, [s.id for s in skills])
+    result.id = SqlProposalStore(db).add(
+        access.scope.organization_id, access.membership_id, result, digest
+    )
+    db.commit()
+    return result
+
+
+class ReviewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decision: Decision
+    task_id: UUID | None = None
+    effort_hours: Decimal | None = Field(default=None, gt=0, max_digits=9, decimal_places=2)
+
+
+@router.post(
+    "/proposals/{proposal_id}/review", response_model=ProposalRecord, operation_id="reviewProposal"
+)
+def review_proposal(
+    proposal_id: UUID, body: ReviewIn, access: OrgAccess, db: DbSession
+) -> ProposalRecord:
+    """Record what a person did with a suggestion: used it, changed it, or dismissed it."""
+    require_people_manager(access)
+    store = SqlProposalStore(db)
+    record = store.get(access.scope.organization_id, proposal_id, lock=True)
+    if record is None:
+        raise DomainError(ErrorCode.NOT_FOUND, "Suggestion not found")
+    if body.task_id is not None and not task_exists(db, access.scope, body.task_id):
+        raise DomainError(ErrorCode.NOT_FOUND, "Task not found")
+    try:
+        check_decision(record, body.decision, body.task_id, body.effort_hours)
+    except ReviewRuleError as exc:
+        raise DomainError(ErrorCode.CONFLICT, str(exc)) from exc
+    result = store.review(
+        access.scope.organization_id,
+        proposal_id,
+        access.membership_id,
+        body.decision,
+        body.task_id,
+        body.effort_hours,
+    )
+    db.commit()
+    return result
+
+
+@router.get("/proposals", response_model=list[ProposalRecord], operation_id="listTaskProposals")
+def list_proposals(task_id: UUID, access: OrgAccess, db: DbSession) -> list[ProposalRecord]:
+    """Reviewed suggestions linked to a task, newest decision first (provenance)."""
+    require_people_manager(access)
+    return SqlProposalStore(db).for_task(access.scope.organization_id, task_id)
 
 
 __all__ = [
@@ -264,6 +326,7 @@ __all__ = [
     "AISettingsOut",
     "AIStatus",
     "AITestResult",
+    "ReviewIn",
     "TaskAnalysisRequest",
     "router",
 ]

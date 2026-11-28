@@ -95,6 +95,8 @@ class Proposal(BaseModel):
 
 
 class TaskAnalysis(BaseModel):
+    # Set once the analysis is recorded; used to record the human decision on it.
+    id: uuid.UUID | None = None
     mode: Mode
     fallback_reason: FallbackReason | None = None
     provider: str | None = None

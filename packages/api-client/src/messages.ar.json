@@ -98,6 +98,13 @@
     "This server does not allow AI services on private or local network addresses": "لا يسمح هذا الخادم بخدمات ذكاء اصطناعي على عناوين شبكة خاصة أو محلية",
     "The service address must be a plain http:// or https:// address": "يجب أن يكون عنوان الخدمة عنواناً عادياً يبدأ بـ http:// أو https://",
     "This server has no default AI set up. Choose another option.": "لا يوجد ذكاء اصطناعي افتراضي مُعدّ على هذا الخادم. اختر خياراً آخر.",
-    "This server cannot store API keys until ZORVAK_SECRET_KEY is set": "لا يستطيع هذا الخادم حفظ مفاتيح API حتى يُضبط ZORVAK_SECRET_KEY"
+    "This server cannot store API keys until ZORVAK_SECRET_KEY is set": "لا يستطيع هذا الخادم حفظ مفاتيح API حتى يُضبط ZORVAK_SECRET_KEY",
+    "Suggestion not found": "الاقتراح غير موجود",
+    "Only AI suggestions can be reviewed": "يمكن مراجعة اقتراحات الذكاء الاصطناعي فقط",
+    "This suggestion was already reviewed": "تمت مراجعة هذا الاقتراح من قبل",
+    "A dismissed suggestion cannot be linked to a task": "لا يمكن ربط اقتراح مرفوض بمهمة",
+    "Save the task before recording the suggestion as used": "احفظ المهمة قبل تسجيل استخدام الاقتراح",
+    "Enter the hours you used instead": "أدخل الساعات التي استخدمتها بدلاً منه",
+    "Those hours are outside the suggestion; record them as edited": "هذه الساعات خارج الاقتراح؛ سجّلها كتعديل"
   }
 }
