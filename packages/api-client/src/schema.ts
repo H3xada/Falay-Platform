@@ -792,6 +792,8 @@ export interface components {
         PersonWorkload: {
             /** Display Name */
             display_name: string | null;
+            /** Usual Working Hours */
+            usual_working_hours?: string | null;
             workload: components["schemas"]["WeeklyWorkload"];
         };
         /**

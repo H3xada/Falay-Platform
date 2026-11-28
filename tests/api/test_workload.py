@@ -233,3 +233,34 @@ def test_hours_left_drive_unplanned_work(
     summary = admin.get(base).json()["unassigned"]
     assert summary["estimate_needed_count"] == 0
     assert Decimal(summary["unallocated_estimate_hours"]) == 5
+
+
+def test_usual_working_hours_are_context_not_capacity(workspace: Any, join: Any) -> None:
+    admin, org = workspace()
+    person = join(admin, org, "employee")
+    member = mid(person)
+    base = f"/organizations/{org}/workload?week={WEEK}&membership_id={member}"
+    schedule(admin, org, member)  # task hours without working times
+    assert admin.get(base).json()["people"][0]["usual_working_hours"] is None
+    days = [
+        {"weekday": d, "task_hours": 6 if d < 5 else 0}
+        | ({"start": "08:00", "end": "16:00"} if d < 5 else {})
+        for d in range(7)
+    ]
+    r = admin.client.put(
+        f"/api/v1/organizations/{org}/people/{member}/schedule",
+        json={"days": days},
+        headers={"X-CSRF-Token": admin.csrf},
+    )
+    assert r.status_code == 200, r.text
+    row = admin.get(base).json()["people"][0]
+    assert Decimal(row["usual_working_hours"]) == 40
+    # Capacity stays the task hours: other duties are not deducted twice.
+    assert Decimal(row["workload"]["available_hours"]) == 30
+    days[0] = {"weekday": 0, "task_hours": 6}  # a working day without times -> unknown
+    admin.client.put(
+        f"/api/v1/organizations/{org}/people/{member}/schedule",
+        json={"days": days},
+        headers={"X-CSRF-Token": admin.csrf},
+    )
+    assert admin.get(base).json()["people"][0]["usual_working_hours"] is None

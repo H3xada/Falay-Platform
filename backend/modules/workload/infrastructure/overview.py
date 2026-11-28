@@ -7,7 +7,11 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
-from backend.modules.availability.public import read_available_hours, week_start
+from backend.modules.availability.public import (
+    read_available_hours,
+    read_usual_working_hours,
+    week_start,
+)
 from backend.modules.employees.public import read_workload_people
 from backend.modules.organizations.public import (
     SqlOrganizationsStore,
@@ -50,6 +54,7 @@ def read_overview(
     profiles, teams = read_workload_people(db, access, team_id, membership_id)
     ids = {p.membership_id for p in profiles}
     hours = read_available_hours(db, access.scope, ids, start)
+    working = read_usual_working_hours(db, access.scope, ids)
     tasks = read_planned_tasks(db, access, ids, team_id)
     loads = tuple(
         TaskLoad(
@@ -75,6 +80,7 @@ def read_overview(
                 loads,
                 snapshot_complete=True,
             ),
+            working[p.membership_id],
         )
         for p in profiles
     )

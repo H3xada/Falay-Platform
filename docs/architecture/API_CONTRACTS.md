@@ -81,6 +81,9 @@ Values shown are fictional demonstration values; implementation calculates actua
 - `PATCH /tasks/{id}`: assignees may send only `status` and/or `remaining_hours` (+ `version`); other fields → 403; non-visible tasks → 404; stale version → 409.
 - Workload `unallocated_estimate_hours` per task = max(0, remaining_hours − allocations from the selected week onwards) when reported, else estimate − all allocations. Weekly planned hours are unchanged. The unassigned summary uses the same rule.
 
+## Implemented: usual working hours (M1-04c, ADR-019)
+- `PersonWorkload.usual_working_hours` (nullable): weekly sum of schedule working times (start/end). Null unless all seven days exist and every day with task hours has times. Display context only; never used in capacity, utilization or overload.
+
 ## Revised intelligence contracts (planned, not exposed yet)
 - M1-04c capacity read extends the above with explicit remaining-effort/contracted-hours/commitment values, completeness and calculation basis. Unknown capacity is distinct from zero. Never label recorded plan as measured effort or AI analysis.
 - M1-05 task-analysis request/response is provider-neutral and scoped. Structured proposals include model/schema/input versions, evidence, complexity, effort ranges, assumptions, missing information and review state; no assignment side effects. Accepting a proposed field uses task version checks and task-owned writes. Existing /ai/parse-task outline may evolve into /ai/task-analyses before implementation; publish the chosen contract with tests rather than promise a running endpoint now.

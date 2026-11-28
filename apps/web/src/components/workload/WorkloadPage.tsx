@@ -116,6 +116,10 @@ function WorkloadCard({ person }: { person: Person }) {
     <details><summary>{c.details}</summary><dl className="workload-facts">
       <div><dt>{c.planned}</dt><dd>{p} {c.hours}</dd></div>
       <div><dt>{c.available}</dt><dd>{w.available_hours === null ? c.unknown : `${a} ${c.hours}`}</dd></div>
+      {person.usual_working_hours != null && <div><dt>{c.working}</dt><dd>{number(person.usual_working_hours)} {c.hours}</dd></div>}
+      {person.usual_working_hours != null && w.available_hours !== null &&
+        Number(person.usual_working_hours) > Number(w.available_hours) &&
+        <div><dt>{c.otherDuties}</dt><dd>{number(Number(person.usual_working_hours) - Number(w.available_hours))} {c.hours}</dd></div>}
       {w.utilization_percent !== null && <div><dt>{c.percent}</dt><dd>{number(w.utilization_percent)}%</dd></div>}
       <div><dt>{c.tasks}</dt><dd>{number(w.task_count)}</dd></div>
       <div><dt>{c.missing}</dt><dd>{number(w.unknown_estimate_task_ids.length)}</dd></div>

@@ -15,7 +15,7 @@ const workload = {
   task_count: 2, unknown_estimate_task_ids: [], unallocated_estimate_hours: "0",
   warnings: ["recorded_overload"],
 };
-const response = (people = [{ display_name: "Sara", workload }]) => ({
+const response = (people: { display_name: string; usual_working_hours?: string | null; workload: typeof workload }[] = [{ display_name: "Sara", workload }]) => ({
   data: { week_start: "2026-11-30", timezone: "Asia/Dubai", people,
     teams: [{ id: "team-a", name: "Finance" }],
     unassigned: { task_count: 2, planned_hours: "4", estimate_needed_count: 1, unallocated_estimate_hours: "8" } },
@@ -59,13 +59,15 @@ it("does not show percentages or spare time when data is missing", async () => {
   expect(screen.queryByText("Has room")).not.toBeInTheDocument();
 });
 
-it("says when a person has room", async () => {
-  get.mockResolvedValue(response([{ display_name: "Sara", workload: { ...workload,
+it("says when a person has room and shows working hours as context", async () => {
+  get.mockResolvedValue(response([{ display_name: "Sara", usual_working_hours: "40", workload: { ...workload,
     planned_hours: "20", utilization_percent: "57.14", recorded_overload_hours: "0", warnings: [] } }]));
   render(<Page />);
   expect(await screen.findByText("Has room")).toBeInTheDocument();
   expect(screen.getByText("20 h planned of 35 h available — 15 h free.")).toBeInTheDocument();
   expect(screen.getByText("Everyone's plan fits their available time this week.")).toBeInTheDocument();
+  expect(screen.getByText("Usual working hours")).toBeInTheDocument();
+  expect(screen.getByText("Meetings and other duties").nextElementSibling).toHaveTextContent("5 h");
 });
 
 it("supports Arabic RTL, explicit dark mode and saved preferences", async () => {

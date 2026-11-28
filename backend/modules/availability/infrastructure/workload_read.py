@@ -1,7 +1,7 @@
 """Batch availability projection; no private leave details leave this module."""
 
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
@@ -51,3 +51,36 @@ def read_available_hours(
         else None
         for member in member_ids
     }
+
+
+def read_usual_working_hours(
+    db: Session, scope: TenantScope, member_ids: set[UUID]
+) -> dict[UUID, Decimal | None]:
+    """Weekly sum of optional working times; context only, never capacity (ADR-019).
+
+    Unknown (None) unless all seven days exist and every day with task hours has times.
+    """
+    days: dict[UUID, list[tuple[Decimal, Decimal | None]]] = defaultdict(list)
+    for r in db.execute(
+        select(weekly_schedules).where(
+            weekly_schedules.c.organization_id == scope.organization_id,
+            weekly_schedules.c.membership_id.in_(member_ids),
+        )
+    ):
+        span = None
+        if r.start_local is not None and r.end_local is not None:
+            delta = datetime.combine(date.min, r.end_local) - datetime.combine(
+                date.min, r.start_local
+            )
+            span = Decimal(delta.seconds) / Decimal(3600)
+        days[r.membership_id].append((r.task_hours, span))
+    result: dict[UUID, Decimal | None] = {}
+    for member in member_ids:
+        rows = days[member]
+        known = len(rows) == 7 and all(span is not None for hours, span in rows if hours > 0)
+        result[member] = (
+            sum((span or Decimal(0) for _, span in rows), Decimal(0)).quantize(Decimal("0.01"))
+            if known and any(span is not None for _, span in rows)
+            else None
+        )
+    return result

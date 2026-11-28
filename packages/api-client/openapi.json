@@ -656,6 +656,17 @@
             ],
             "title": "Display Name"
           },
+          "usual_working_hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usual Working Hours"
+          },
           "workload": {
             "$ref": "#/components/schemas/WeeklyWorkload"
           }

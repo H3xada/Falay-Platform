@@ -10,6 +10,8 @@ from backend.modules.workload.domain.weekly import WeeklyWorkload
 class PersonWorkload:
     display_name: str | None
     workload: WeeklyWorkload
+    # Context only (ADR-019): capacity is task-available hours; the gap is other duties.
+    usual_working_hours: Decimal | None = None
 
 
 @dataclass(frozen=True)
