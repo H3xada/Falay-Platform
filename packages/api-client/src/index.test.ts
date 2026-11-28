@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { NETWORK_ERROR_MESSAGE, createZorvakClient, describeError, fetchHealth } from "./index";
+import { NETWORK_ERROR_MESSAGE, createZorvakClient, describeError, fetchHealth, setErrorLocale } from "./index";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -66,6 +66,31 @@ describe("describeError", () => {
       fields: [{ field: "password", message: "too short" }],
     });
     expect(describeError(undefined).code).toBe("UNKNOWN");
+  });
+
+  it("translates known messages, patterns and unknown codes into Arabic", () => {
+    setErrorLocale("ar");
+    try {
+      const err = (code: string, message: string, fields: unknown[] = []) =>
+        describeError({ error: { code, message, details: { fields } } });
+      expect(err("NOT_FOUND", "Task not found").message).toBe("لم يتم العثور على المهمة.");
+      expect(err("CONFLICT", "This request is already approved").message).toBe("تمت معالجة هذا الطلب بالفعل.");
+      expect(err("VALIDATION_ERROR", "Must be at most 120 characters").message).toBe("يجب ألا يتجاوز 120 حرفاً.");
+      expect(err("FORBIDDEN", "Some brand new server message").message).toBe("ليست لديك صلاحية للقيام بذلك.");
+      expect(err("VALIDATION_ERROR", "Request validation failed", [
+        { loc: ["body", "title"], message: "String should have at least 1 character" },
+        { loc: ["body", "end_date"], message: "End date cannot be before start date" },
+      ]).fields).toEqual([
+        { field: "title", message: "قيمة غير صالحة." },
+        { field: "end_date", message: "لا يمكن أن يكون تاريخ الانتهاء قبل تاريخ البدء." },
+      ]);
+      expect(describeError(undefined).message).toBe("حدث خطأ ما. حاول مرة أخرى.");
+      expect(describeError(undefined, "custom").message).toBe("custom");
+    } finally {
+      setErrorLocale("en");
+    }
+    expect(describeError({ error: { code: "NOT_FOUND", message: "Task not found", details: {} } }).message)
+      .toBe("Task not found");
   });
 });
 

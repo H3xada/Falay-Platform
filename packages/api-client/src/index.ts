@@ -5,6 +5,7 @@
  */
 import createClient, { type Client, type Middleware } from "openapi-fetch";
 
+import arabic from "./messages.ar.json";
 import type { components, paths } from "./schema";
 
 export type { components, paths } from "./schema";
@@ -101,19 +102,62 @@ export interface FieldError {
   message: string;
 }
 
-/** Normalises the API error envelope into a message plus per-field errors. */
-export function describeError(error: unknown, fallback = "Something went wrong. Please try again."): {
+export type ErrorLocale = "en" | "ar";
+let errorLocale: ErrorLocale = "en";
+
+/** Clients set the display language once; error codes stay language-independent. */
+export function setErrorLocale(locale: ErrorLocale): void {
+  errorLocale = locale;
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const patterns = Object.entries(arabic.messages as Record<string, string>)
+  .filter(([english]) => english.includes("{}"))
+  .map(([english, translated]) => ({
+    regex: new RegExp(`^${english.split("{}").map(escapeRegExp).join("(.+?)")}$`),
+    translated,
+  }));
+
+/** Arabic for a known server message, else the error code's general Arabic message. */
+export function translateMessage(message: string, code: string): string {
+  const exact = (arabic.messages as Record<string, string>)[message];
+  if (exact) return exact;
+  for (const { regex, translated } of patterns) {
+    const match = regex.exec(message);
+    if (match) {
+      let i = 1;
+      return translated.replace(/\{\}/g, () => match[i++] ?? "");
+    }
+  }
+  const codes = arabic.codes as Record<string, string>;
+  return codes[code] ?? codes.UNKNOWN ?? message;
+}
+
+/** Normalises the API error envelope into a message plus per-field errors, in the chosen language. */
+export function describeError(error: unknown, fallback?: string): {
   code: string;
   message: string;
   fields: FieldError[];
 } {
+  const ar = errorLocale === "ar";
+  const generic = ar ? arabic.codes.UNKNOWN : "Something went wrong. Please try again.";
   const envelope = (error as Partial<ErrorResponse> | undefined)?.error;
-  if (!envelope) return { code: "UNKNOWN", message: fallback, fields: [] };
+  if (!envelope) return { code: "UNKNOWN", message: fallback ?? generic, fields: [] };
+  const code = envelope.code ?? "UNKNOWN";
   const raw = (envelope.details as { fields?: Array<{ loc?: unknown[]; message?: string }> } | undefined)
     ?.fields;
-  const fields = (raw ?? []).map((f) => ({
-    field: String(f.loc?.[f.loc.length - 1] ?? ""),
-    message: f.message ?? "",
-  }));
-  return { code: envelope.code ?? "UNKNOWN", message: envelope.message ?? fallback, fields };
+  const fields = (raw ?? []).map((f) => {
+    const message = f.message ?? "";
+    const known = (arabic.messages as Record<string, string>)[message] !== undefined
+      || patterns.some((p) => p.regex.test(message));
+    return {
+      field: String(f.loc?.[f.loc.length - 1] ?? ""),
+      message: ar ? (known ? translateMessage(message, code) : arabic.field) : message,
+    };
+  });
+  const message = envelope.message ?? fallback ?? generic;
+  return { code, message: ar ? translateMessage(message, code) : message, fields };
 }

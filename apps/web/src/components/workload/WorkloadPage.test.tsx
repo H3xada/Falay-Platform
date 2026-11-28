@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describeError } from "@zorvak/api-client";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { PreferenceControls, PreferencesProvider } from "@/lib/preferences";
@@ -81,6 +82,9 @@ it("supports Arabic RTL, explicit dark mode and saved preferences", async () => 
   expect(document.documentElement).toHaveAttribute("data-theme", "dark");
   expect(localStorage.getItem("falay-locale")).toBe("ar");
   expect(localStorage.getItem("falay-theme")).toBe("dark");
+  // Server errors follow the chosen language too.
+  expect(describeError({ error: { code: "NOT_FOUND", message: "Task not found", details: {} } }).message)
+    .toBe("لم يتم العثور على المهمة.");
 });
 
 it("shows translated recovery on failure and can retry to an empty state", async () => {

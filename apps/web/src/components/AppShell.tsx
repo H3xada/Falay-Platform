@@ -91,7 +91,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
 
       <aside className="sidebar">
-        <Link href="/" className="brand" aria-label={ar ? "فلي — عبء العمل" : "Falay — Overview"}>
+        <Link href="/" className="brand" aria-label={ar ? "falay فلي — عبء العمل" : "Falay — Overview"}>
           <BrandMark />
           <span className="brand__name" aria-hidden="true">
             falay

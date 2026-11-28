@@ -1,5 +1,6 @@
 "use client";
 
+import { setErrorLocale } from "@zorvak/api-client";
 import { createContext, useCallback, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
 
 export type Locale = "en" | "ar";
@@ -28,6 +29,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const appearance = useSyncExternalStore(subscribe, () => read("falay-theme", "system"), () => "system");
   const locale = language === "ar" ? "ar" : "en";
   const theme = appearance === "light" || appearance === "dark" ? appearance : "system";
+  // Idempotent module setting so server error messages follow the chosen language.
+  setErrorLocale(locale);
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
