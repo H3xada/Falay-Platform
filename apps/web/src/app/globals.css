@@ -36,6 +36,17 @@
 .workload-bar { height: var(--space-unit); background: var(--color-surface-subtle); border-radius: var(--radius-sm); overflow: hidden; }
 .workload-bar span { display: block; height: 100%; background: var(--color-accent); }
 .workload-warning { color: var(--color-warning); }
+.workload-card__head { display: flex; flex-wrap: wrap; gap: var(--space-unit) calc(var(--space-unit) * 2); align-items: center; justify-content: space-between; }
+.workload-card__head h2 { margin: 0; }
+.workload-status { display: inline-block; padding: 2px calc(var(--space-unit) * 1.5); border-radius: 999px; font-weight: 600; font-size: 0.875rem; border: 1px solid currentColor; }
+.workload-status--over, .workload-status--none { color: var(--color-danger, var(--color-warning)); }
+.workload-status--room { color: var(--color-success, var(--color-text)); }
+.workload-status--full { color: var(--color-text); }
+.workload-status--info { color: var(--color-text-muted); border-style: dashed; }
+.workload-bar[data-status="over"] span { background: var(--color-danger, var(--color-warning)); }
+.workload-summary { font-size: 1.125rem; font-weight: 600; margin-block: calc(var(--space-unit) * 2); }
+.workload-help { margin-block: calc(var(--space-unit) * 2); max-width: 85ch; }
+.workload-help summary { cursor: pointer; min-height: 44px; padding-block: var(--space-unit); }
 .workload-warnings { margin: 0; padding-inline-start: calc(var(--space-unit) * 3); }
 .workload-caption { margin-block: calc(var(--space-unit) * 2); max-width: 85ch; }
 .workload-grid summary { cursor: pointer; min-height: 44px; padding-block: var(--space-unit); }

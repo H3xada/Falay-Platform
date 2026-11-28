@@ -28,12 +28,15 @@ beforeEach(() => {
   get.mockReset().mockResolvedValue(response());
 });
 
-it("shows actual hours and overload with text alongside the bar, and separates unassigned work", async () => {
+it("leads with a plain status and sentence, keeps numbers behind details, and separates unassigned work", async () => {
   render(<Page />);
   expect(screen.getByRole("status")).toHaveTextContent("Loading workload");
   expect(await screen.findByText("Sara")).toBeInTheDocument();
-  expect(screen.getByText("120% of available time")).toBeInTheDocument();
-  expect(screen.getByText("7 hours above available time")).toBeInTheDocument();
+  expect(screen.getByText("Too much work")).toBeInTheDocument();
+  expect(screen.getByText("42 h planned but only 35 h available — 7 h too many.")).toBeInTheDocument();
+  expect(screen.getByText("1 person has too much work.")).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "120% of available time" })).toBeInTheDocument();
+  expect(screen.getByText("How to read this")).toBeInTheDocument();
   expect(screen.getByText("Work without an assignee")).toBeInTheDocument();
   expect(screen.getByText(/AI analysis is not available yet/)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Team"), { target: { value: "team-a" } });
@@ -49,8 +52,20 @@ it("does not show percentages or spare time when data is missing", async () => {
   } } as unknown as { display_name: string; workload: typeof workload }]));
   render(<Page />);
   expect(await screen.findByText("Not known")).toBeInTheDocument();
-  expect(screen.getByText(/Spare time cannot be confirmed/)).toBeInTheDocument();
+  expect(screen.getByText("Needs information")).toBeInTheDocument();
+  expect(screen.getByText(/Fix the items below/)).toBeInTheDocument();
+  expect(screen.getByText(/Add this person's weekly schedule/)).toBeInTheDocument();
   expect(screen.queryByText(/% of available time/)).not.toBeInTheDocument();
+  expect(screen.queryByText("Has room")).not.toBeInTheDocument();
+});
+
+it("says when a person has room", async () => {
+  get.mockResolvedValue(response([{ display_name: "Sara", workload: { ...workload,
+    planned_hours: "20", utilization_percent: "57.14", recorded_overload_hours: "0", warnings: [] } }]));
+  render(<Page />);
+  expect(await screen.findByText("Has room")).toBeInTheDocument();
+  expect(screen.getByText("20 h planned of 35 h available — 15 h free.")).toBeInTheDocument();
+  expect(screen.getByText("Everyone's plan fits their available time this week.")).toBeInTheDocument();
 });
 
 it("supports Arabic RTL, explicit dark mode and saved preferences", async () => {
