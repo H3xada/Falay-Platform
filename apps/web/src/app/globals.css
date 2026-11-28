@@ -726,6 +726,9 @@ input[aria-invalid="true"] {
 .task-segments button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); cursor: pointer; }
 .task-segments button[aria-pressed="true"] { background: var(--color-accent); color: var(--color-accent-contrast); }
 .task-fieldset { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 16px; min-width: 0; }
+.task-more { border-top: 1px solid var(--color-border); padding-top: 8px; }
+.task-more summary { cursor: pointer; min-height: 44px; padding-block: 10px; font-weight: 500; }
+.task-more > .stack { margin-top: 8px; }
 .task-fieldset legend { padding-inline: 8px; font-weight: 500; }
 .task-allocation { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-block: 16px; }
 .task-allocation > .field { flex: 1 1 130px; min-width: 0; }

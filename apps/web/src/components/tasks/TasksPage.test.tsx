@@ -112,11 +112,30 @@ describe("Task inspector", () => {
     render(<TaskInspector {...props} task={null} />);
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Plan" } });
     fireEvent.change(screen.getByLabelText("Estimated effort (hours)"), { target: { value: "8" } });
+    const more = screen.getByText("More options").closest("details")!;
+    expect(more).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByText("More options"));
     fireEvent.click(screen.getByRole("button", { name: "Add week" }));
     fireEvent.change(screen.getByLabelText("Week 1 starting Monday"), { target: { value: "2026-12-01" } });
     fireEvent.change(screen.getByLabelText("Week 1 planned hours"), { target: { value: "3" } });
     fireEvent.click(screen.getByRole("button", { name: "Create task" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Use distinct Monday dates");
     expect(POST.mock.calls[0]?.[1].body.allocations).toEqual([{ week_start_date: "2026-12-01", planned_hours: "3" }]);
+  });
+
+  it("shows the basics first and keeps other options behind More options", async () => {
+    POST.mockResolvedValue({ error: { error: { code: "VALIDATION_ERROR", message: "Invalid allocations",
+      details: { fields: [{ loc: ["allocations"], message: "Use distinct Monday dates" }] } } } });
+    render(<TaskInspector {...props} task={null} />);
+    expect(screen.queryByLabelText("Hours left")).not.toBeInTheDocument();
+    const more = screen.getByText("More options").closest("details")!;
+    expect(more).not.toHaveAttribute("open");
+    expect(more).toContainElement(screen.getByLabelText("Priority"));
+    expect(more).toContainElement(screen.getByLabelText("Description"));
+    expect(more).not.toContainElement(screen.getByLabelText("Due date and time"));
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Plan" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+    await screen.findByRole("alert");
+    expect(more).toHaveAttribute("open");
   });
 });

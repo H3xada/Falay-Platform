@@ -21,6 +21,9 @@ export function useTaskLabels() {
   };
 }
 
+/** Fields kept under "More options"; opened automatically when the server reports a problem in one. */
+const MORE_FIELDS = ["description", "priority", "start_at", "team_id", "required_skill_ids", "allocations"];
+
 function localTime(value: string | null | undefined) {
   if (!value) return "";
   const date = new Date(value);
@@ -49,6 +52,9 @@ export function TaskInspector({ orgId, task, canManage, skills, teams, onSaved, 
   const label = useTaskLabels();
   const [busy, setBusy] = useState(false);
   const fieldError = (field: string) => error?.fields.find((f) => f.field === field)?.message;
+  const [moreOpen, setMoreOpen] = useState(false);
+  const optionsSet = [description.trim() !== "", priority !== "normal", start !== "", teamId !== "", skillIds.length > 0, allocations.length > 0]
+    .filter(Boolean).length;
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -72,7 +78,11 @@ export function TaskInspector({ orgId, task, canManage, skills, teams, onSaved, 
             params: { path: { org_id: orgId } }, body: content,
           });
       if (result.data) onSaved(result.data);
-      else setError(describeError(result.error));
+      else {
+        const described = describeError(result.error);
+        if (described.fields.some((f) => MORE_FIELDS.some((name) => f.field.startsWith(name)))) setMoreOpen(true);
+        setError(described);
+      }
     } catch {
       setError(describeError(undefined, t("Could not save. Check your connection and try again.", "تعذّر الحفظ. تحقق من الاتصال وحاول مرة أخرى.")));
     } finally {
@@ -91,29 +101,30 @@ export function TaskInspector({ orgId, task, canManage, skills, teams, onSaved, 
           </Alert>}
           <TextField label={t("Title", "العنوان")} required maxLength={300} autoFocus value={title} disabled={!canManage || busy}
             error={fieldError("title")} onChange={(e) => setTitle(e.target.value)} />
-          <label className="field">{t("Description", "الوصف")}<textarea rows={4} maxLength={20000} value={description}
-            disabled={!canManage || busy} onChange={(e) => setDescription(e.target.value)} /></label>
           <div className="form-row">
             <label className="field">{t("Status", "الحالة")}<select value={status} disabled={busy} onChange={(e) => setStatus(e.target.value as TaskStatus)}>
               {statuses.map((s) => <option key={s} value={s}>{label.status(s)}</option>)}
             </select></label>
-            <label className="field">{t("Priority", "الأولوية")}<select value={priority} disabled={!canManage || busy} onChange={(e) => setPriority(e.target.value as Priority)}>
-              {priorities.map((p) => <option key={p} value={p}>{label.priority(p)}</option>)}
-            </select></label>
+            <TextField label={t("Due date and time", "تاريخ ووقت الاستحقاق")} type="datetime-local" value={due} disabled={!canManage || busy} error={fieldError("due_at")} onChange={(e) => setDue(e.target.value)} />
           </div>
           <TextField label={t("Estimated effort (hours)", "الجهد المقدّر (ساعات)")} type="number" min="0.01" step="0.01" max="9999999.99"
             hint={t("Leave blank when an estimate is needed.", "اتركه فارغاً إذا لم يُقدَّر بعد.")} value={estimate} disabled={!canManage || busy}
             error={fieldError("effort_estimate_hours")} onChange={(e) => setEstimate(e.target.value)} />
-          <TextField label={t("Hours left", "الساعات المتبقية")} type="number" min="0" step="0.01" max="9999999.99"
-            hint={task?.remaining_updated_at
+          {task && <TextField label={t("Hours left", "الساعات المتبقية")} type="number" min="0" step="0.01" max="9999999.99"
+            hint={task.remaining_updated_at
               ? t(`How many hours of work are still left? Last updated ${new Date(task.remaining_updated_at).toLocaleDateString()}.`, `كم ساعة عمل متبقية؟ آخر تحديث ${new Date(task.remaining_updated_at).toLocaleDateString("ar")}.`)
               : t("How many hours of work are still left? Leave blank if you are not sure.", "كم ساعة عمل متبقية؟ اتركه فارغاً إن لم تكن متأكداً.")}
-            value={left} disabled={busy} error={fieldError("remaining_hours")} onChange={(e) => setLeft(e.target.value)} />
+            value={left} disabled={busy} error={fieldError("remaining_hours")} onChange={(e) => setLeft(e.target.value)} />}
+          <details className="task-more" open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
+            <summary>{t("More options", "خيارات إضافية")}{optionsSet > 0 && <span className="muted"> · {t(`${optionsSet} filled in`, `${optionsSet} مُعبّأة`)}</span>}</summary>
+            <div className="stack">
+          <label className="field">{t("Description", "الوصف")}<textarea rows={4} maxLength={20000} value={description}
+            disabled={!canManage || busy} onChange={(e) => setDescription(e.target.value)} /></label>
+          <label className="field">{t("Priority", "الأولوية")}<select value={priority} disabled={!canManage || busy} onChange={(e) => setPriority(e.target.value as Priority)}>
+            {priorities.map((p) => <option key={p} value={p}>{label.priority(p)}</option>)}
+          </select></label>
+          <TextField label={t("Start date and time", "تاريخ ووقت البدء")} type="datetime-local" value={start} disabled={!canManage || busy} error={fieldError("start_at")} onChange={(e) => setStart(e.target.value)} />
           <p className="muted">{t("Dates use your device timezone", "التواريخ بتوقيت جهازك")} (<bdi>{Intl.DateTimeFormat().resolvedOptions().timeZone}</bdi>).</p>
-          <div className="form-row">
-            <TextField label={t("Start date and time", "تاريخ ووقت البدء")} type="datetime-local" value={start} disabled={!canManage || busy} onChange={(e) => setStart(e.target.value)} />
-            <TextField label={t("Due date and time", "تاريخ ووقت الاستحقاق")} type="datetime-local" value={due} disabled={!canManage || busy} error={fieldError("due_at")} onChange={(e) => setDue(e.target.value)} />
-          </div>
           <label className="field">{t("Team", "الفريق")}<select value={teamId} disabled={!canManage || busy} onChange={(e) => setTeamId(e.target.value)}>
             <option value="">{t("No team", "بلا فريق")}</option>{teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
           </select></label>
@@ -135,6 +146,8 @@ export function TaskInspector({ orgId, task, canManage, skills, teams, onSaved, 
             </div>)}
             {canManage && <Button variant="secondary" onClick={() => setAllocations([...allocations, { week_start_date: "", planned_hours: "0" }])}>{t("Add week", "إضافة أسبوع")}</Button>}
           </fieldset>
+            </div>
+          </details>
           <div className="form-row">
             <Button type="submit" busy={busy}>{task ? t("Save changes", "حفظ التغييرات") : t("Create task", "إنشاء المهمة")}</Button>
             <Button variant="secondary" disabled={busy} onClick={onClose}>{t("Close", "إغلاق")}</Button>
