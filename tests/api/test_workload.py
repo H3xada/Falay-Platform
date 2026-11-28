@@ -198,3 +198,38 @@ def test_approved_leave_only_and_readonly_snapshot(
         )
         == 4
     )
+
+
+def test_hours_left_drive_unplanned_work(
+    workspace: Any, join: Any, migrated_engine: Engine
+) -> None:
+    admin, org = workspace()
+    person = join(admin, org, "employee")
+    member = mid(person)
+    schedule(admin, org, member)
+    # 84h estimate, 42h planned this week and 42h next week.
+    tid = task(admin, org, migrated_engine, member)
+    path = f"/organizations/{org}/tasks/{tid}"
+    base = f"/organizations/{org}/workload?week={WEEK}"
+    load = person.get(base).json()["people"][0]["workload"]
+    assert Decimal(load["unallocated_estimate_hours"]) == 0 and load["data_complete"]
+    # More work than planned: 100h left vs 84h planned from this week on.
+    assert person.patch(path, {"version": 1, "remaining_hours": 100}).status_code == 200
+    load = person.get(base).json()["people"][0]["workload"]
+    assert Decimal(load["planned_hours"]) == 42
+    assert Decimal(load["unallocated_estimate_hours"]) == 16
+    assert "unallocated_effort" in load["warnings"]
+    # Next week, only next week's 42h plan counts against hours left.
+    later = person.get(f"/organizations/{org}/workload?week=2026-12-07").json()
+    assert Decimal(later["people"][0]["workload"]["unallocated_estimate_hours"]) == 58
+    # Unassigned work follows the same rule.
+    spare = task(admin, org, migrated_engine, None, estimate=None)
+    assert (
+        admin.patch(
+            f"/organizations/{org}/tasks/{spare}", {"version": 1, "remaining_hours": 5}
+        ).status_code
+        == 200
+    )
+    summary = admin.get(base).json()["unassigned"]
+    assert summary["estimate_needed_count"] == 0
+    assert Decimal(summary["unallocated_estimate_hours"]) == 5

@@ -25,6 +25,7 @@ export function TaskInspector({ orgId, task, canManage, skills, teams, onSaved, 
   const [status, setStatus] = useState<TaskStatus>(task?.status ?? "backlog");
   const [priority, setPriority] = useState<Priority>(task?.priority ?? "normal");
   const [estimate, setEstimate] = useState(task?.effort_estimate_hours ?? "");
+  const [left, setLeft] = useState(task?.remaining_hours ?? "");
   const [start, setStart] = useState(localTime(task?.start_at));
   const [due, setDue] = useState(localTime(task?.due_at));
   const [teamId, setTeamId] = useState(task?.team_id ?? "");
@@ -44,6 +45,7 @@ export function TaskInspector({ orgId, task, canManage, skills, teams, onSaved, 
       const client = getApiClient();
       const content: TaskContent = {
         title, description, status, priority, effort_estimate_hours: estimate || null,
+        remaining_hours: left === "" ? null : left,
         start_at: start ? new Date(start).toISOString() : null,
         due_at: due ? new Date(due).toISOString() : null, team_id: teamId || null,
         required_skill_ids: skillIds, allocations,
@@ -51,7 +53,7 @@ export function TaskInspector({ orgId, task, canManage, skills, teams, onSaved, 
       const result = task
         ? await client.PATCH("/api/v1/organizations/{org_id}/tasks/{task_id}", {
             params: { path: { org_id: orgId, task_id: task.id } },
-            body: { ...(canManage ? content : { status }), version: task.version },
+            body: { ...(canManage ? content : { status, remaining_hours: content.remaining_hours }), version: task.version },
           })
         : await client.POST("/api/v1/organizations/{org_id}/tasks", {
             params: { path: { org_id: orgId } }, body: content,
@@ -89,6 +91,11 @@ export function TaskInspector({ orgId, task, canManage, skills, teams, onSaved, 
           <TextField label="Estimated effort (hours)" type="number" min="0.01" step="0.01" max="9999999.99"
             hint="Leave blank when an estimate is needed." value={estimate} disabled={!canManage || busy}
             error={fieldError("effort_estimate_hours")} onChange={(e) => setEstimate(e.target.value)} />
+          <TextField label="Hours left" type="number" min="0" step="0.01" max="9999999.99"
+            hint={task?.remaining_updated_at
+              ? `How many hours of work are still left? Last updated ${new Date(task.remaining_updated_at).toLocaleDateString()}.`
+              : "How many hours of work are still left? Leave blank if you are not sure."}
+            value={left} disabled={busy} error={fieldError("remaining_hours")} onChange={(e) => setLeft(e.target.value)} />
           <p className="muted">Dates use your device timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}).</p>
           <div className="form-row">
             <TextField label="Start date and time" type="datetime-local" value={start} disabled={!canManage || busy} onChange={(e) => setStart(e.target.value)} />

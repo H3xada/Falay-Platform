@@ -934,6 +934,12 @@ export interface components {
             id: string;
             /** @default normal */
             priority: components["schemas"]["Priority"];
+            /** Remaining Hours */
+            remaining_hours?: string | null;
+            /** Remaining Updated At */
+            remaining_updated_at?: string | null;
+            /** Remaining Updated By */
+            remaining_updated_by?: string | null;
             /** Required Skill Ids */
             required_skill_ids?: string[];
             /** Start At */
@@ -967,6 +973,8 @@ export interface components {
             effort_estimate_hours?: number | string | null;
             /** @default normal */
             priority: components["schemas"]["Priority"];
+            /** Remaining Hours */
+            remaining_hours?: number | string | null;
             /** Required Skill Ids */
             required_skill_ids?: string[];
             /** Start At */
@@ -989,6 +997,8 @@ export interface components {
             /** Effort Estimate Hours */
             effort_estimate_hours?: number | string | null;
             priority?: components["schemas"]["Priority"] | null;
+            /** Remaining Hours */
+            remaining_hours?: number | string | null;
             /** Required Skill Ids */
             required_skill_ids?: string[] | null;
             /** Start At */

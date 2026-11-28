@@ -58,6 +58,8 @@ class TaskLoad:
     allocations: tuple[PlannedHours, ...]
     done: bool
     assignment_active: bool
+    # Latest reported hours left (ADR-018). None = not reported; use the estimate rule.
+    remaining_hours: Decimal | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,6 +100,8 @@ def _validate_task(task: TaskLoad) -> Decimal:
         )
     if task.estimate_hours is not None:
         _hours(task.estimate_hours, "estimate_hours", positive=True)
+    if task.remaining_hours is not None:
+        _hours(task.remaining_hours, "remaining_hours")
     weeks: set[date] = set()
     total = ZERO
     for allocation in task.allocations:
@@ -113,6 +117,20 @@ def _validate_task(task: TaskLoad) -> Decimal:
     if task.estimate_hours is not None and total > task.estimate_hours:
         raise WorkloadInputError("allocations", "Allocations cannot exceed the total estimate")
     return total
+
+
+def unplanned_hours(task: TaskLoad, start: date, total: Decimal) -> Decimal | None:
+    """Effort not yet given a week; None when unknown (no estimate and nothing reported).
+
+    Reported hours left are compared only with plans from the selected week onwards,
+    because earlier weeks' plans are assumed to be already spent or superseded.
+    """
+    if task.remaining_hours is not None:
+        ahead = sum((a.hours for a in task.allocations if a.week_start >= start), ZERO)
+        return max(ZERO, task.remaining_hours - ahead)
+    if task.estimate_hours is None:
+        return None
+    return task.estimate_hours - total
 
 
 def calculate_week(
@@ -155,11 +173,12 @@ def calculate_week(
             continue
         count += 1
         planned += sum((a.hours for a in task.allocations if a.week_start == start), ZERO)
-        if task.estimate_hours is None:
+        unplanned = unplanned_hours(task, start, total)
+        if unplanned is None:
             unknown.append(task.task_id)
-        elif total < task.estimate_hours:
+        elif unplanned > ZERO:
             unallocated.append(task.task_id)
-            unallocated_hours += task.estimate_hours - total
+            unallocated_hours += unplanned
 
     warnings: list[WorkloadWarning] = []
     if available_hours is None:

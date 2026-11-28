@@ -76,6 +76,11 @@ Values shown are fictional demonstration values; implementation calculates actua
 - Employees: own row only; other person/team ids → 404. Managers/admins: active workspace members; a team filter selects members but each person's load includes work from all teams; unassigned work is filtered by task team. Foreign workspace/team/person ids → 404.
 - Missing or partial (fewer than seven weekday rows) schedules → `available_hours: null`, never zero. All reads run in one REPEATABLE READ, READ ONLY transaction.
 
+## Implemented: task hours left (M1-04c, first slice)
+- Tasks carry `remaining_hours` (nullable, >= 0, may exceed the estimate) plus read-only `remaining_updated_at`/`remaining_updated_by` (membership). Provenance changes only when the value changes; clearing it clears provenance.
+- `PATCH /tasks/{id}`: assignees may send only `status` and/or `remaining_hours` (+ `version`); other fields → 403; non-visible tasks → 404; stale version → 409.
+- Workload `unallocated_estimate_hours` per task = max(0, remaining_hours − allocations from the selected week onwards) when reported, else estimate − all allocations. Weekly planned hours are unchanged. The unassigned summary uses the same rule.
+
 ## Revised intelligence contracts (planned, not exposed yet)
 - M1-04c capacity read extends the above with explicit remaining-effort/contracted-hours/commitment values, completeness and calculation basis. Unknown capacity is distinct from zero. Never label recorded plan as measured effort or AI analysis.
 - M1-05 task-analysis request/response is provider-neutral and scoped. Structured proposals include model/schema/input versions, evidence, complexity, effort ranges, assumptions, missing information and review state; no assignment side effects. Accepting a proposed field uses task version checks and task-owned writes. Existing /ai/parse-task outline may evolve into /ai/task-analyses before implementation; publish the chosen contract with tests rather than promise a running endpoint now.

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Added M1-04c task "Hours left": an optional reported remaining-hours value per task (migration 0005, additive, no backfill) with server-set provenance (who/when). Assignees may update it alongside status. Workload now counts unplanned work as hours left minus plans from the selected week onwards when hours left are reported, otherwise the original estimate rule; a task with hours left but no estimate no longer needs an estimate.
 - Licensed under Apache License 2.0: official LICENSE text (Copyright 2026 Zorvak Labs), NOTICE, `Apache-2.0` in pyproject.toml and all package.json manifests, and a third-party dependency/asset license audit (docs/legal/THIRD_PARTY_LICENSES.md). Replaces LICENSE_INTENT.md.
 - Added M1-04b read-only workload view: `GET /api/v1/organizations/{org_id}/workload` (week, team and person filters) composed from owner-public reads in one repeatable-read, read-only snapshot. Employees see only their own workload; managers see workspace-wide people (work across all teams) plus unassigned work. Missing or partial schedules are reported as unknown, never zero. Four PostgreSQL HTTP tests cover cross-team load, missing/zero/partial data, permission 404s and snapshot consistency.
 - Workload page replaces the Overview placeholder, with first UX-01 foundations: English/Arabic (RTL) and System/Light/Dark preferences, plain-language warnings and an explicit "AI analysis not available yet" basis note. No assignment writes.

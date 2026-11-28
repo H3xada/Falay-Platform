@@ -21,7 +21,12 @@ from backend.modules.workload.domain.overview import (
     WorkloadOverview,
     WorkloadTeam,
 )
-from backend.modules.workload.domain.weekly import PlannedHours, TaskLoad, calculate_week
+from backend.modules.workload.domain.weekly import (
+    PlannedHours,
+    TaskLoad,
+    calculate_week,
+    unplanned_hours,
+)
 from backend.shared.contracts.errors import DomainError, ErrorCode
 
 
@@ -55,6 +60,7 @@ def read_overview(
             tuple(PlannedHours(d, h) for d, h in t.allocations),
             done=False,
             assignment_active=t.membership_id is not None,
+            remaining_hours=t.remaining_hours,
         )
         for t in tasks
     )
@@ -72,21 +78,19 @@ def read_overview(
         )
         for p in profiles
     )
-    unassigned = [t for t in tasks if t.membership_id is None]
+    unassigned = [load for load in loads if load.assignee_membership_id is None]
     zero = Decimal(0)
+    unplanned = [
+        unplanned_hours(t, start, sum((a.hours for a in t.allocations), zero)) for t in unassigned
+    ]
     summary = (
         UnassignedWork(
             len(unassigned),
-            sum((h for t in unassigned for d, h in t.allocations if d == start), zero),
-            sum(t.estimate_hours is None for t in unassigned),
             sum(
-                (
-                    t.estimate_hours - sum((h for _, h in t.allocations), zero)
-                    for t in unassigned
-                    if t.estimate_hours is not None
-                ),
-                zero,
+                (a.hours for t in unassigned for a in t.allocations if a.week_start == start), zero
             ),
+            sum(u is None for u in unplanned),
+            sum((u for u in unplanned if u is not None), zero),
         )
         if can_manage_people(access.role)
         else None

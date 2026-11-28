@@ -12,3 +12,4 @@ class PlannedTask:
     membership_id: UUID | None
     estimate_hours: Decimal | None
     allocations: tuple[tuple[date, Decimal], ...]
+    remaining_hours: Decimal | None = None

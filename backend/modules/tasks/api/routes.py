@@ -32,6 +32,7 @@ class TaskPatch(BaseModel):
     effort_estimate_hours: Decimal | None = Field(
         default=None, gt=0, max_digits=9, decimal_places=2
     )
+    remaining_hours: Decimal | None = Field(default=None, ge=0, max_digits=9, decimal_places=2)
     start_at: AwareDatetime | None = None
     due_at: AwareDatetime | None = None
     team_id: UUID | None = None
@@ -94,6 +95,6 @@ def update_task(
         body.model_dump(exclude_unset=True, exclude={"version"}),
     )
     validate_task_references(db, access.scope, content.team_id, content.required_skill_ids)
-    result = store.update(access.scope, task_id, body.version, content)
+    result = store.update(access.scope, task_id, body.version, content, access.membership_id)
     db.commit()
     return result

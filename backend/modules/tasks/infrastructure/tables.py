@@ -35,6 +35,10 @@ tasks = Table(
     Column("priority", String(16), nullable=False),
     Column("status", String(16), nullable=False),
     Column("effort_estimate_hours", Numeric(9, 2)),
+    # Latest reported hours left; provenance is server-set (ADR-018).
+    Column("remaining_hours", Numeric(9, 2)),
+    Column("remaining_updated_at", DateTime(timezone=True)),
+    Column("remaining_updated_by", Uuid),
     Column("start_at", DateTime(timezone=True)),
     Column("due_at", DateTime(timezone=True)),
     Column("team_id", Uuid),
@@ -47,9 +51,14 @@ tasks = Table(
         "status IN ('backlog','to_do','in_progress','blocked','done')", name="status_valid"
     ),
     CheckConstraint("effort_estimate_hours > 0", name="estimate_positive"),
+    CheckConstraint("remaining_hours >= 0", name="remaining_nonnegative"),
     CheckConstraint("due_at >= start_at", name="dates_ordered"),
     CheckConstraint("version > 0", name="version_positive"),
     ForeignKeyConstraint(["organization_id", "team_id"], ["teams.organization_id", "teams.id"]),
+    ForeignKeyConstraint(
+        ["organization_id", "remaining_updated_by"],
+        ["memberships.organization_id", "memberships.id"],
+    ),
 )
 Index("ix_tasks_org_team", tasks.c.organization_id, tasks.c.team_id)
 Index("ix_tasks_org_due_status", tasks.c.organization_id, tasks.c.due_at, tasks.c.status)

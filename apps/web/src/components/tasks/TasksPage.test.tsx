@@ -81,15 +81,17 @@ describe("Task inspector", () => {
     expect(props.onReload).toHaveBeenCalled();
   });
 
-  it("employee edits send only status and version", async () => {
+  it("employee edits send only status, hours left and version", async () => {
     PATCH.mockResolvedValue({ data: { ...task, status: "blocked", version: 2 } });
     render(<TaskInspector {...props} task={task} canManage={false} />);
     expect(screen.getByLabelText("Title")).toBeDisabled();
     expect(screen.getByLabelText("Estimated effort (hours)")).toBeDisabled();
+    expect(screen.getByLabelText("Hours left")).toBeEnabled();
     fireEvent.change(screen.getByLabelText("Status"), { target: { value: "blocked" } });
+    fireEvent.change(screen.getByLabelText("Hours left"), { target: { value: "6.5" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(PATCH).toHaveBeenCalled());
-    expect(PATCH.mock.calls[0]?.[1].body).toEqual({ status: "blocked", version: 1 });
+    expect(PATCH.mock.calls[0]?.[1].body).toEqual({ status: "blocked", remaining_hours: "6.5", version: 1 });
   });
 
   it("allows explicit weekly allocations and renders server field errors", async () => {

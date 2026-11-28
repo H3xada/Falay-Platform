@@ -59,6 +59,7 @@ def test_existing_approved_leave_and_allocations_feed_exact_recorded_workload(
                 ],
             }
         ),
+        member,
     )
     db_session.execute(
         insert(task_assignments).values(

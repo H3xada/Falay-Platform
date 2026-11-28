@@ -1019,6 +1019,41 @@
             "$ref": "#/components/schemas/Priority",
             "default": "normal"
           },
+          "remaining_hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Hours"
+          },
+          "remaining_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Updated At"
+          },
+          "remaining_updated_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Updated By"
+          },
           "required_skill_ids": {
             "items": {
               "format": "uuid",
@@ -1130,6 +1165,21 @@
           "priority": {
             "$ref": "#/components/schemas/Priority",
             "default": "normal"
+          },
+          "remaining_hours": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Hours"
           },
           "required_skill_ids": {
             "items": {
@@ -1247,6 +1297,21 @@
                 "type": "null"
               }
             ]
+          },
+          "remaining_hours": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Hours"
           },
           "required_skill_ids": {
             "anyOf": [

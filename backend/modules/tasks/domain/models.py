@@ -40,6 +40,8 @@ class TaskContent(BaseModel):
     effort_estimate_hours: Decimal | None = Field(
         default=None, gt=0, max_digits=9, decimal_places=2
     )
+    # Hours left as last reported; may exceed the estimate (signals underestimation).
+    remaining_hours: Decimal | None = Field(default=None, ge=0, max_digits=9, decimal_places=2)
     start_at: AwareDatetime | None = None
     due_at: AwareDatetime | None = None
     team_id: UUID | None = None
@@ -51,6 +53,8 @@ class Task(TaskContent):
     id: UUID
     version: int
     assignee_membership_id: UUID | None
+    remaining_updated_at: datetime | None = None
+    remaining_updated_by: UUID | None = None
     created_at: datetime
     updated_at: datetime
 

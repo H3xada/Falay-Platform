@@ -1,7 +1,7 @@
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, exists, func, insert, select, update
+from sqlalchemy import case, delete, exists, func, insert, select, update
 from sqlalchemy.orm import Session
 
 from backend.modules.organizations.public import Access, can_manage_people
@@ -141,13 +141,16 @@ class SqlTasksStore:
     def _values(self, content: TaskContent) -> dict[str, Any]:
         return content.model_dump(exclude={"required_skill_ids", "allocations"})
 
-    def create(self, scope: TenantScope, content: TaskContent) -> Task:
+    def create(self, scope: TenantScope, content: TaskContent, actor: UUID) -> Task:
         task_id = uuid4()
+        reported = content.remaining_hours is not None
         self.session.execute(
             insert(tasks).values(
                 id=task_id,
                 organization_id=scope.organization_id,
                 version=1,
+                remaining_updated_at=func.now() if reported else None,
+                remaining_updated_by=actor if reported else None,
                 **self._values(content),
             )
         )
@@ -156,7 +159,11 @@ class SqlTasksStore:
         assert result is not None  # noqa: S101
         return result
 
-    def update(self, scope: TenantScope, task_id: UUID, version: int, content: TaskContent) -> Task:
+    def update(
+        self, scope: TenantScope, task_id: UUID, version: int, content: TaskContent, actor: UUID
+    ) -> Task:
+        # Provenance moves only when the reported value actually changes.
+        moved = tasks.c.remaining_hours.is_distinct_from(content.remaining_hours)
         changed = self.session.execute(
             update(tasks)
             .where(
@@ -164,7 +171,18 @@ class SqlTasksStore:
                 tasks.c.id == task_id,
                 tasks.c.version == version,
             )
-            .values(version=version + 1, **self._values(content))
+            .values(
+                version=version + 1,
+                remaining_updated_at=case(
+                    (moved, None if content.remaining_hours is None else func.now()),
+                    else_=tasks.c.remaining_updated_at,
+                ),
+                remaining_updated_by=case(
+                    (moved, None if content.remaining_hours is None else actor),
+                    else_=tasks.c.remaining_updated_by,
+                ),
+                **self._values(content),
+            )
             .returning(tasks.c.id)
         ).scalar_one_or_none()
         if changed is None:

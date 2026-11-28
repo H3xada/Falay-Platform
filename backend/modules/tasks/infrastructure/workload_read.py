@@ -26,7 +26,12 @@ def read_planned_tasks(
             unassigned = and_(unassigned, tasks.c.team_id == team_id)
         visible = or_(visible, unassigned)
     rows = db.execute(
-        select(tasks.c.id, tasks.c.effort_estimate_hours, assigned.c.membership_id)
+        select(
+            tasks.c.id,
+            tasks.c.effort_estimate_hours,
+            tasks.c.remaining_hours,
+            assigned.c.membership_id,
+        )
         .outerjoin(
             assigned,
             and_(
@@ -54,6 +59,12 @@ def read_planned_tasks(
         ):
             allocations[r.task_id].append((r.week_start_date, r.planned_hours))
     return tuple(
-        PlannedTask(r.id, r.membership_id, r.effort_estimate_hours, tuple(allocations[r.id]))
+        PlannedTask(
+            r.id,
+            r.membership_id,
+            r.effort_estimate_hours,
+            tuple(allocations[r.id]),
+            r.remaining_hours,
+        )
         for r in rows
     )

@@ -275,3 +275,45 @@ def test_database_rejects_cross_workspace_references_and_invalid_hours(
     for statement in bad_statements:
         with pytest.raises(IntegrityError), migrated_engine.begin() as conn:
             conn.execute(statement)
+
+
+def test_assignee_reports_hours_left_with_provenance(
+    workspace: Any, join: Any, migrated_engine: Engine
+) -> None:
+    admin, org = workspace()
+    employee = join(admin, org, "employee")
+    colleague = join(admin, org, "employee")
+    member = employee.workspaces[0]["membership_id"]
+    base = f"/organizations/{org}/tasks"
+    task = admin.post(base, {"title": "Report", "effort_estimate_hours": 10}).json()
+    assert task["remaining_hours"] is None and task["remaining_updated_by"] is None
+    path = f"{base}/{task['id']}"
+    with migrated_engine.begin() as conn:
+        conn.execute(
+            insert(task_assignments).values(
+                organization_id=UUID(org),
+                task_id=UUID(task["id"]),
+                membership_id=UUID(member),
+                approved_by=UUID(admin.refresh()["workspaces"][0]["membership_id"]),
+                approved_at=datetime.now(UTC),
+                active=True,
+            )
+        )
+    assert colleague.patch(path, {"version": 1, "remaining_hours": 1}).status_code == 404
+    assert employee.patch(path, {"version": 1, "remaining_hours": -1}).status_code == 400
+    r = employee.patch(path, {"version": 1, "remaining_hours": "12.5"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    # Above the estimate is allowed: it signals the task is bigger than planned.
+    assert body["remaining_hours"] == "12.50" and body["remaining_updated_by"] == member
+    stamp = body["remaining_updated_at"]
+    assert stamp is not None
+    # Unrelated edit keeps provenance; a stale version is a conflict.
+    r = admin.patch(path, {"version": 2, "title": "Report v2"})
+    assert r.status_code == 200 and r.json()["remaining_updated_at"] == stamp
+    assert r.json()["remaining_updated_by"] == member
+    assert employee.patch(path, {"version": 2, "remaining_hours": 3}).status_code == 409
+    r = admin.patch(path, {"version": 3, "remaining_hours": 4})
+    assert r.json()["remaining_updated_by"] == admin.workspaces[0]["membership_id"]
+    r = admin.patch(path, {"version": 4, "remaining_hours": None})
+    assert r.json()["remaining_hours"] is None and r.json()["remaining_updated_by"] is None

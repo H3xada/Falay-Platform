@@ -8,6 +8,9 @@ from backend.modules.tasks.domain.models import Task, TaskContent, validate_task
 from backend.modules.tasks.ports.store import TasksStore
 from backend.shared.contracts.errors import DomainError, ErrorCode
 
+# Assignees report progress; everything else is manager-owned.
+EMPLOYEE_FIELDS = frozenset({"status", "remaining_hours"})
+
 
 def require_visible(task: Task | None, access: Access) -> Task:
     if task is None or (
@@ -20,7 +23,7 @@ def require_visible(task: Task | None, access: Access) -> Task:
 def create(store: TasksStore, access: Access, content: TaskContent) -> Task:
     require_people_manager(access)
     validate_task(content)
-    return store.create(access.scope, content)
+    return store.create(access.scope, content, access.membership_id)
 
 
 def prepare_update(
@@ -28,8 +31,10 @@ def prepare_update(
 ) -> TaskContent:
     # Lock the parent before reading children; concurrent edits cannot mix snapshots.
     current = require_visible(store.get(access.scope, task_id, lock=True), access)
-    if not can_manage_people(access.role) and set(changes) - {"status"}:
-        raise DomainError(ErrorCode.FORBIDDEN, "Employees may only update their own task status")
+    if not can_manage_people(access.role) and set(changes) - EMPLOYEE_FIELDS:
+        raise DomainError(
+            ErrorCode.FORBIDDEN, "Employees may only update their own task status and hours left"
+        )
     if current.version != version:
         raise DomainError(ErrorCode.VERSION_CONFLICT, "Task changed; reload before saving")
     original = current.model_dump(include=set(TaskContent.model_fields))

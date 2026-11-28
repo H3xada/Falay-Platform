@@ -10,6 +10,7 @@ import pytest
 from backend.modules.workload.public import (
     PlannedHours,
     TaskLoad,
+    WeeklyWorkload,
     WorkloadInputError,
     WorkloadWarning,
     calculate_week,
@@ -255,3 +256,58 @@ def test_percentage_rounding_does_not_round_hours() -> None:
     result = calculate_week(SCOPE, ME, MONDAY, Decimal(3), (task(1, "1"),), snapshot_complete=True)
     assert result.utilization_percent == Decimal("33.33")
     assert result.recorded_remaining_hours == Decimal(2)
+
+
+# --- M1-04c: reported hours left (ADR-018) ---------------------------------------------
+
+
+def _week(*loads: TaskLoad, day: date = MONDAY) -> WeeklyWorkload:
+    return calculate_week(SCOPE, ME, day, Decimal(35), loads, snapshot_complete=True)
+
+
+def test_hours_left_replace_the_estimate_for_unplanned_work() -> None:
+    # 40h estimate, 10h planned this week, 10h next; 30h left reported -> 10h unplanned.
+    work = replace(
+        task(1, "40"),
+        allocations=(
+            PlannedHours(MONDAY - timedelta(days=7), Decimal(20)),
+            PlannedHours(MONDAY, Decimal(10)),
+            PlannedHours(MONDAY + timedelta(days=7), Decimal(10)),
+        ),
+        remaining_hours=Decimal(30),
+    )
+    result = _week(work)
+    assert result.planned_hours == 10  # weekly plan unchanged
+    assert result.unallocated_estimate_hours == 10
+    assert result.unallocated_task_ids == (work.task_id,)
+    assert WorkloadWarning.UNALLOCATED_EFFORT in result.warnings
+
+
+def test_hours_left_already_covered_by_plans_is_complete() -> None:
+    work = replace(task(1, "20"), remaining_hours=Decimal(5))
+    result = _week(work)
+    assert result.unallocated_estimate_hours == 0 and result.data_complete
+
+
+def test_hours_left_above_estimate_signal_more_work_without_rejecting_plans() -> None:
+    work = replace(task(1, "10"), remaining_hours=Decimal(25))
+    result = _week(work)
+    assert result.unallocated_estimate_hours == 15
+
+
+def test_hours_left_without_estimate_is_not_estimate_needed() -> None:
+    work = replace(task(1, "1"), estimate_hours=None, allocations=(), remaining_hours=Decimal(6))
+    result = _week(work)
+    assert result.unknown_estimate_task_ids == ()
+    assert WorkloadWarning.ESTIMATE_NEEDED not in result.warnings
+    assert result.unallocated_estimate_hours == 6
+
+
+def test_zero_hours_left_means_nothing_unplanned_even_without_plans() -> None:
+    work = replace(task(1, "8"), allocations=(), remaining_hours=Decimal(0))
+    assert _week(work).unallocated_estimate_hours == 0
+
+
+def test_negative_hours_left_are_rejected() -> None:
+    with pytest.raises(WorkloadInputError):
+        _week(replace(task(1, "8"), remaining_hours=Decimal(-1)))
