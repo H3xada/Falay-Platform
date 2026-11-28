@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createZorvakClient, describeError, fetchHealth } from "./index";
+import { NETWORK_ERROR_MESSAGE, createZorvakClient, describeError, fetchHealth } from "./index";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -66,5 +66,24 @@ describe("describeError", () => {
       fields: [{ field: "password", message: "too short" }],
     });
     expect(describeError(undefined).code).toBe("UNKNOWN");
+  });
+});
+
+describe("network failures", () => {
+  it("become a readable error instead of an unhandled rejection", async () => {
+    const fetchMock = vi.fn(async (_req: Request): Promise<Response> => {
+      throw new TypeError("Failed to fetch");
+    });
+    const client = createZorvakClient({ baseUrl: "http://api.test", fetch: fetchMock });
+    const result = await client.PUT("/api/v1/organizations/{org_id}/people/{membership_id}/schedule", {
+      params: { path: { org_id: "o", membership_id: "m" } },
+      body: { days: [] },
+    });
+    expect(result.data).toBeUndefined();
+    expect(result.response.status).toBe(503);
+    expect(describeError(result.error)).toMatchObject({
+      code: "SERVICE_UNAVAILABLE",
+      message: NETWORK_ERROR_MESSAGE,
+    });
   });
 });

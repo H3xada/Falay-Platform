@@ -9,6 +9,8 @@ from datetime import timedelta
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.modules.availability import public as availability
+from backend.modules.employees import public as employees
 from backend.modules.identity import public as identity
 from backend.modules.organizations import public as organizations
 from backend.shared.infrastructure.db import make_engine, make_session_factory
@@ -37,7 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=[
             "Content-Type",
             "Authorization",
@@ -60,6 +62,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(system.router, prefix=API_PREFIX)
     app.include_router(identity.router, prefix=API_PREFIX)
     app.include_router(organizations.router, prefix=API_PREFIX)
+    app.include_router(employees.router, prefix=API_PREFIX)
+    app.include_router(availability.router, prefix=API_PREFIX)
     return app
 
 

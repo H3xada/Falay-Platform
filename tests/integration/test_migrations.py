@@ -18,6 +18,13 @@ TABLES = {
     "team_members",
     "auth_sessions",
     "invitations",
+    "employee_profiles",
+    "skills",
+    "employee_skills",
+    "weekly_schedules",
+    "schedule_change_requests",
+    "time_off",
+    "holidays",
 }
 
 

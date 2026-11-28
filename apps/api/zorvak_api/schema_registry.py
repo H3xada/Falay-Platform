@@ -10,6 +10,7 @@ from backend.shared.infrastructure.db import metadata
 
 
 def load_metadata() -> MetaData:
+    import backend.modules.availability.infrastructure.tables
     import backend.modules.employees.infrastructure.tables
     import backend.modules.identity.infrastructure.tables
     import backend.modules.organizations.infrastructure.tables  # noqa: F401

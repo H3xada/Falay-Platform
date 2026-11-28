@@ -29,6 +29,11 @@ def can_invite(role: Role) -> bool:
     return role is Role.ADMIN
 
 
+def can_manage_people(role: Role) -> bool:
+    """Admins and managers maintain profiles, skills, schedules and time off for others."""
+    return role in (Role.ADMIN, Role.MANAGER)
+
+
 @dataclass(frozen=True)
 class Organization:
     id: uuid.UUID

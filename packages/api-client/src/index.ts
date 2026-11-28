@@ -17,6 +17,17 @@ export type WorkspaceSummary = Schemas["WorkspaceSummary"];
 export type Member = Schemas["MemberOut"];
 export type Invitation = Schemas["InvitationOut"];
 export type Role = Schemas["Role"];
+export type Person = Schemas["PersonOut"];
+export type Skill = Schemas["SkillOut"];
+export type SkillStatus = Schemas["SkillStatus"];
+export type Team = Schemas["TeamOut"];
+export type Schedule = Schemas["ScheduleOut"];
+export type ScheduleDay = Schemas["DayOut"];
+export type ScheduleRequest = Schemas["ScheduleRequestOut"];
+export type TimeOff = Schemas["TimeOffOut"];
+export type TimeOffKind = Schemas["TimeOffKind"];
+export type Holiday = Schemas["HolidayOut"];
+export type WeekAvailability = Schemas["WeekAvailabilityOut"];
 
 export interface ClientOptions {
   baseUrl: string;
@@ -40,12 +51,32 @@ export function csrfMiddleware(getToken: () => string | null | undefined): Middl
   };
 }
 
+export const NETWORK_ERROR_MESSAGE =
+  "Can't reach the Falay server. Check your connection and try again; nothing was saved.";
+
+/**
+ * Network failures (offline, server down, CORS refusal) otherwise reject the promise and
+ * vanish into an unhandled rejection. Converting them into the standard error envelope
+ * means every caller shows a message through its normal `{ error }` branch.
+ */
+export const networkErrorMiddleware: Middleware = {
+  onError() {
+    return new Response(
+      JSON.stringify({
+        error: { code: "SERVICE_UNAVAILABLE", message: NETWORK_ERROR_MESSAGE, details: {} },
+      }),
+      { status: 503, headers: { "Content-Type": "application/json" } },
+    );
+  },
+};
+
 export function createZorvakClient({ baseUrl, fetch, getCsrfToken }: ClientOptions): ZorvakClient {
   const client = createClient<paths>({
     baseUrl: baseUrl.replace(/\/+$/, ""),
     credentials: "include",
     ...(fetch ? { fetch } : {}),
   });
+  client.use(networkErrorMiddleware);
   if (getCsrfToken) {
     client.use(csrfMiddleware(getCsrfToken));
   }

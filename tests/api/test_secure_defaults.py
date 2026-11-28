@@ -48,3 +48,21 @@ def test_cors_only_allows_configured_origins() -> None:
     assert allowed.headers.get("access-control-allow-origin") == "http://localhost:3000"
     denied = client.get("/api/v1/health", headers={"Origin": "https://evil.example"})
     assert "access-control-allow-origin" not in denied.headers
+
+
+def test_cors_preflight_allows_every_method_the_api_uses() -> None:
+    """Regression: PUT was missing, so browsers blocked schedule and skill updates."""
+    app = create_app(Settings(env="test", cors_origins="http://localhost:3000"))
+    used = {method.upper() for ops in app.openapi()["paths"].values() for method in ops}
+    assert {"GET", "POST", "PUT", "PATCH", "DELETE"} <= used
+    client = TestClient(app)
+    for method in sorted(used):
+        r = client.options(
+            "/api/v1/health",
+            headers={
+                "Origin": "http://localhost:3000",
+                "Access-Control-Request-Method": method,
+                "Access-Control-Request-Headers": "content-type,x-csrf-token",
+            },
+        )
+        assert r.status_code == 200, f"preflight for {method} rejected"

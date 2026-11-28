@@ -18,7 +18,11 @@ from zorvak_api.main import create_app
 from zorvak_api.settings import Settings
 
 PASSWORD = "correct horse battery staple"
-TABLES = "team_members, teams, invitations, auth_sessions, memberships, users, organizations"
+TABLES = (
+    "holidays, time_off, schedule_change_requests, weekly_schedules, employee_skills, "
+    "skills, employee_profiles, team_members, teams, invitations, auth_sessions, "
+    "memberships, users, organizations"
+)
 
 
 @pytest.fixture
