@@ -90,6 +90,7 @@
     "You are already a member of this workspace": "أنت عضو في مساحة العمل هذه بالفعل.",
     "You can only claim skills for yourself": "يمكنك إضافة المهارات لنفسك فقط.",
     "You can only edit your own profile": "يمكنك تعديل ملفك الشخصي فقط.",
-    "{} is required": "هذا الحقل مطلوب."
+    "{} is required": "هذا الحقل مطلوب.",
+    "Too many AI requests. Please wait a minute and try again.": "طلبات كثيرة للذكاء الاصطناعي. انتظر دقيقة ثم حاول مرة أخرى."
   }
 }

@@ -140,6 +140,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{org_id}/ai/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Status */
+        get: operations["getAiStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{org_id}/ai/task-analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Analyze
+         * @description Propose a structured analysis of a task draft. Nothing is saved or applied.
+         */
+        post: operations["analyzeTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{org_id}/holidays": {
         parameters: {
             query?: never;
@@ -528,6 +565,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AIStatus */
+        AIStatus: {
+            /** Enabled */
+            enabled: boolean;
+            /** Model */
+            model: string | null;
+            /** Provider */
+            provider: string | null;
+        };
         /** AcceptInvitationIn */
         AcceptInvitationIn: {
             /** Password */
@@ -809,6 +855,37 @@ export interface components {
             job_title?: string | null;
         };
         /**
+         * Proposal
+         * @description A reviewable proposal. Never applied automatically.
+         */
+        Proposal: {
+            /** Assumptions */
+            assumptions: string[];
+            /** Category */
+            category: string;
+            /** Clarification Questions */
+            clarification_questions: string[];
+            /**
+             * Complexity
+             * @enum {string}
+             */
+            complexity: "low" | "medium" | "high";
+            /** Complexity Reason */
+            complexity_reason: string;
+            /** Effort High Hours */
+            effort_high_hours: string;
+            /** Effort Low Hours */
+            effort_low_hours: string;
+            /** Missing Information */
+            missing_information: string[];
+            /** Suggested Skills */
+            suggested_skills: components["schemas"]["SuggestedSkill"][];
+            /** Summary */
+            summary: string;
+            /** Unmatched Skills */
+            unmatched_skills: string[];
+        };
+        /**
          * RequestStatus
          * @enum {string}
          */
@@ -909,6 +986,16 @@ export interface components {
          * @enum {string}
          */
         SkillStatus: "unverified" | "verified";
+        /** SuggestedSkill */
+        SuggestedSkill: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** Task */
         Task: {
             /** Allocations */
@@ -959,6 +1046,59 @@ export interface components {
             updated_at: string;
             /** Version */
             version: number;
+        };
+        /** TaskAnalysis */
+        TaskAnalysis: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Duration Ms */
+            duration_ms?: number | null;
+            /** Fallback Reason */
+            fallback_reason?: ("unconfigured" | "unavailable" | "timed_out" | "invalid_output") | null;
+            /**
+             * Locale
+             * @enum {string}
+             */
+            locale: "en" | "ar";
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "ai_assisted" | "deterministic_fallback";
+            /** Model */
+            model?: string | null;
+            /**
+             * Prompt Version
+             * @default task-analysis-prompt/1
+             */
+            prompt_version: string;
+            proposal?: components["schemas"]["Proposal"] | null;
+            /** Provider */
+            provider?: string | null;
+            /**
+             * Schema Version
+             * @default task-analysis/1
+             */
+            schema_version: string;
+        };
+        /** TaskAnalysisRequest */
+        TaskAnalysisRequest: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Locale
+             * @default en
+             * @enum {string}
+             */
+            locale: "en" | "ar";
+            /** Title */
+            title: string;
         };
         /** TaskContent */
         TaskContent: {
@@ -1939,6 +2079,198 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceSummary"];
+                };
+            };
+            /** @description Validation error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getAiStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIStatus"];
+                };
+            };
+            /** @description Validation error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    analyzeTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskAnalysisRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskAnalysis"];
                 };
             };
             /** @description Validation error */

@@ -9,6 +9,7 @@ from datetime import timedelta
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.modules.ai_intelligence import public as ai
 from backend.modules.availability import public as availability
 from backend.modules.employees import public as employees
 from backend.modules.identity import public as identity
@@ -61,6 +62,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_registration=settings.allow_registration,
     )
 
+    app.state.ai_model = ai.build_model(
+        ai.AIConfig(
+            provider=settings.ai_provider,
+            base_url=settings.ai_base_url,
+            api_key=settings.ai_api_key.get_secret_value() if settings.ai_api_key else None,
+            model=settings.ai_model,
+            timeout_seconds=settings.ai_timeout_seconds,
+        )
+    )
+
     app.include_router(system.router, prefix=API_PREFIX)
     app.include_router(identity.router, prefix=API_PREFIX)
     app.include_router(organizations.router, prefix=API_PREFIX)
@@ -68,6 +79,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(availability.router, prefix=API_PREFIX)
     app.include_router(tasks.router, prefix=API_PREFIX)
     app.include_router(workload.router, prefix=API_PREFIX)
+    app.include_router(ai.router, prefix=API_PREFIX)
     return app
 
 

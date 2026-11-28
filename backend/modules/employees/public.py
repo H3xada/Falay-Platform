@@ -8,7 +8,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from backend.modules.employees.api.routes import router
-from backend.modules.employees.domain.models import SkillStatus
+from backend.modules.employees.domain.models import Skill, SkillStatus
 from backend.modules.employees.infrastructure.sql_store import SqlEmployeesStore
 from backend.modules.employees.infrastructure.workload_read import read_workload_people
 from backend.shared.contracts.errors import DomainError, ErrorCode
@@ -27,4 +27,16 @@ def validate_task_references(
             raise DomainError(ErrorCode.NOT_FOUND, "Skill not found")
 
 
-__all__ = ["SkillStatus", "read_workload_people", "router", "validate_task_references"]
+def list_skills(session: Session, scope: TenantScope) -> list[Skill]:
+    """The workspace's canonical skill directory (names only, no per-person data)."""
+    return SqlEmployeesStore(session).list_skills(scope)
+
+
+__all__ = [
+    "Skill",
+    "SkillStatus",
+    "list_skills",
+    "read_workload_people",
+    "router",
+    "validate_task_references",
+]

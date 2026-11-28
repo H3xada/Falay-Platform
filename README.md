@@ -4,7 +4,7 @@
 
 **Work. Beautifully balanced.** An open-source, self-hostable **AI-powered Workload Intelligence Platform** by **Zorvak Labs**. Falay (فلي) is inspired by the Emirati *aflaj* — channels that distribute water fairly; the flowing F stands for the balanced distribution of work.
 
-**Status: M0 and M1-01–03 are implemented (authentication, people/availability, tasks/effort). M1-04a/b deliver a read-only weekly workload API and bilingual (English/Arabic) workload page; remaining effort, contracted hours and commitments are still pending. The revised AI-core roadmap is in development; AI analysis, optimization, approval and the bilingual MVP are not yet delivered.**
+**Status: M0 and M1-01–03 are implemented (authentication, people/availability, tasks/effort). M1-04a/b deliver a read-only weekly workload API and bilingual (English/Arabic) workload page; remaining effort, contracted hours and commitments are still pending. M1-05a adds optional AI task analysis with any model API (proposals only); persisted proposal review, optimization, approval and the full bilingual MVP are not yet delivered.**
 
 ## Local development
 
@@ -49,6 +49,21 @@ Full stack with Docker Compose (PostgreSQL + API + web; requires `.env`):
 ```bash
 docker compose up --build
 ```
+
+## AI task analysis (optional, any provider)
+
+AI is off by default. To turn it on, set these in `.env` (or the Compose environment) and restart the API:
+
+```bash
+ZORVAK_AI_PROVIDER=openai_compatible     # or: anthropic
+ZORVAK_AI_BASE_URL=https://api.openai.com/v1
+ZORVAK_AI_API_KEY=...                    # leave empty for local servers such as Ollama
+ZORVAK_AI_MODEL=your-model-name
+```
+
+`openai_compatible` works with any server that speaks the Chat Completions API, for example OpenAI, Google Gemini (`https://generativelanguage.googleapis.com/v1beta/openai`), Mistral, Groq, DeepSeek, OpenRouter, or a model running on your own machine with Ollama (`http://localhost:11434/v1`), LM Studio or vLLM. `anthropic` uses the Anthropic Messages API (`ZORVAK_AI_BASE_URL` optional).
+
+**Privacy:** when enabled, the task title, description and your workspace's skill names are sent to the provider you configure, under that provider's terms. No names, schedules, leave or workload of people are sent. A local model keeps everything on your own server. Suggestions are never applied automatically.
 
 ## Repository layout
 

@@ -7,7 +7,7 @@ to start with wildcard/insecure CORS origins or without a database URL.
 from functools import lru_cache
 from typing import Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,7 +18,13 @@ class Settings(BaseSettings):
     api_host: str = "127.0.0.1"
     api_port: int = 8000
     cors_origins: str = Field(default="http://localhost:3000")
-    ai_provider: Literal["disabled", "local", "byo-key"] = "disabled"
+    # Any model API (ADR-020): "openai_compatible" covers OpenAI, Gemini, Mistral, Groq,
+    # DeepSeek, OpenRouter, Ollama, LM Studio, vLLM...; "anthropic" uses the Messages API.
+    ai_provider: Literal["disabled", "openai_compatible", "anthropic"] = "disabled"
+    ai_base_url: str | None = None
+    ai_api_key: SecretStr | None = None
+    ai_model: str | None = None
+    ai_timeout_seconds: float = Field(default=30.0, ge=1, le=300)
     database_url: str | None = None
     enable_api_docs: bool | None = None
     session_ttl_hours: int = Field(default=12, ge=1, le=24 * 30)
@@ -33,6 +39,21 @@ class Settings(BaseSettings):
         if self.enable_api_docs is not None:
             return self.enable_api_docs
         return self.env != "production"
+
+    @model_validator(mode="after")
+    def _ai_config(self) -> Self:
+        if self.ai_provider == "disabled":
+            return self
+        problems: list[str] = []
+        if not self.ai_model:
+            problems.append("ZORVAK_AI_MODEL is required when ZORVAK_AI_PROVIDER is set")
+        if self.ai_provider == "openai_compatible" and not self.ai_base_url:
+            problems.append("ZORVAK_AI_BASE_URL is required for openai_compatible")
+        if self.ai_base_url and not self.ai_base_url.startswith(("http://", "https://")):
+            problems.append("ZORVAK_AI_BASE_URL must start with http:// or https://")
+        if problems:
+            raise ValueError("; ".join(problems))
+        return self
 
     @model_validator(mode="after")
     def _production_guards(self) -> Self:

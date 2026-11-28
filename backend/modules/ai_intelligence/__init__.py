@@ -1,1 +1,1 @@
-"""ai_intelligence module: optional, advisory AI parsing and explanations (off by default)."""
+"""ai_intelligence module: provider-neutral AI task analysis that only proposes (ADR-020)."""

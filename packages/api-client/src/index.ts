@@ -33,6 +33,8 @@ export type Task = Schemas["Task"];
 export type TaskContent = Schemas["TaskContent"];
 export type TaskStatus = Schemas["TaskStatus"];
 export type Priority = Schemas["Priority"];
+export type TaskAnalysis = Schemas["TaskAnalysis"];
+export type AIStatus = Schemas["AIStatus"];
 
 export interface ClientOptions {
   baseUrl: string;

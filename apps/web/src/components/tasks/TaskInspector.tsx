@@ -7,6 +7,8 @@ import { Alert, Button, Card, TextField } from "@/components/ui";
 import { getApiClient } from "@/lib/api";
 import { usePreferences, useT } from "@/lib/preferences";
 
+import { AiSuggest } from "./AiSuggest";
+
 export const statuses: TaskStatus[] = ["backlog", "to_do", "in_progress", "blocked", "done"];
 export const priorities: Priority[] = ["low", "normal", "high", "urgent"];
 export const statusLabel = (status: string) => status.replaceAll("_", " ");
@@ -110,6 +112,9 @@ export function TaskInspector({ orgId, task, canManage, skills, teams, onSaved, 
           <TextField label={t("Estimated effort (hours)", "الجهد المقدّر (ساعات)")} type="number" min="0.01" step="0.01" max="9999999.99"
             hint={t("Leave blank when an estimate is needed.", "اتركه فارغاً إذا لم يُقدَّر بعد.")} value={estimate} disabled={!canManage || busy}
             error={fieldError("effort_estimate_hours")} onChange={(e) => setEstimate(e.target.value)} />
+          {canManage && <AiSuggest orgId={orgId} title={title} description={description} skills={skills} disabled={busy}
+            onUseEstimate={setEstimate}
+            onAddSkills={(ids) => { setSkillIds([...new Set([...skillIds, ...ids])]); setMoreOpen(true); }} />}
           {task && <TextField label={t("Hours left", "الساعات المتبقية")} type="number" min="0" step="0.01" max="9999999.99"
             hint={task.remaining_updated_at
               ? t(`How many hours of work are still left? Last updated ${new Date(task.remaining_updated_at).toLocaleDateString()}.`, `كم ساعة عمل متبقية؟ آخر تحديث ${new Date(task.remaining_updated_at).toLocaleDateString("ar")}.`)
