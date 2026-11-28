@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+htmlcov/
+# Node
+node_modules/
+.next/
+out/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+# Env / secrets
+.env
+.env.*
+!.env.example
+# Local data
+.data/
+*.db
+*.sqlite3
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# AI assistant / coding-agent files (kept local, never published)
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+docs/agent/
+scripts/agent_handoff.py
+.codex/
+.cursor/
+.cursorrules
+.windsurfrules
+.aider*
+.continue/
+.github/copilot-instructions.md
+.mcp.json
+GEMINI.md

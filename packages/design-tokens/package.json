@@ -1,0 +1,13 @@
+{
+  "name": "@zorvak/design-tokens",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Zorvak semantic design tokens (light + dark). Source of truth: tokens.json; tokens.css is the web projection.",
+  "exports": {
+    "./tokens.css": "./tokens.css",
+    "./tokens.json": "./tokens.json"
+  },
+  "scripts": {
+    "test": "node --test tokens.test.mjs"
+  }
+}

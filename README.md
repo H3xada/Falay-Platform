@@ -1,0 +1,81 @@
+<p align="center"><img src="apps/web/src/app/icon.png" width="96" alt="Falay mark"></p>
+
+# Falay — Workload Intelligence
+
+**Work. Beautifully balanced.** An open-source, self-hostable team-capacity and explainable task-assignment tool by **Zorvak Labs**. Falay (فلي) is inspired by the Emirati *aflaj* — channels that distribute water fairly; the flowing F stands for the balanced distribution of work.
+
+**Status: milestone M0 (foundation) in progress. Product features are NOT implemented yet.**
+
+## Local development
+
+Prerequisites: Python 3.12, [uv](https://docs.astral.sh/uv/) ≥ 0.4, Node.js ≥ 20.9, pnpm 10 (`corepack enable`). Docker is optional (only for the Compose stack).
+
+```bash
+cp .env.example .env          # adjust values; never commit .env
+uv sync                       # Python deps into .venv
+pnpm install                  # web deps
+```
+
+Run the API (http://127.0.0.1:8000/api/v1/health, docs at `/api/v1/docs`):
+
+```bash
+uv run uvicorn zorvak_api.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Run the web app (http://localhost:3000):
+
+```bash
+pnpm dev:web
+```
+
+Checks:
+
+```bash
+uv run pytest                 # backend unit/contract/smoke tests
+uv run ruff check . && uv run mypy
+pnpm lint && pnpm typecheck && pnpm test && pnpm build
+```
+
+Full stack with Docker Compose (PostgreSQL + API + web; requires `.env`):
+
+```bash
+docker compose up --build
+```
+
+## Repository layout
+
+```
+apps/api/zorvak_api/   FastAPI assembly (routers, middleware, settings)
+apps/web/              Next.js + TypeScript web client
+backend/modules/       domain modules (domain/application/ports/infrastructure/api)
+backend/shared/        stable primitives shared by modules
+packages/              generated API client, design tokens
+deploy/                Dockerfiles
+tests/                 cross-cutting smoke/contract/integration tests
+docs/                  product, design, architecture, engineering
+```
+
+One fully free/open-source, self-hostable product. No paid edition, feature gates, or mandatory paid AI. Target initial teams: roughly 5–30 people. Build the responsive web MVP first; prepare APIs and boundaries for eventual mobile (iOS/Android) and desktop clients. The interface takes inspiration from Microsoft Teams' organized collaboration/workspace navigation and Apple's Human Interface Guidelines' clarity, restraint and accessibility. Do not clone trade dress or use their assets.
+
+## Documentation
+- `docs/design/brand/falay-brand-reference-v1.png` — brand reference (identity, palette, typography)
+1. `docs/product/PRODUCT_REQUIREMENTS.md` — vision, roles, workflows, success measures
+2. `docs/product/MVP_SPECIFICATION.md` — precise MVP feature scope and acceptance criteria
+3. `docs/design/UI_UX_DESIGN_SYSTEM.md` — visual direction, tokens, responsiveness, UX
+4. `docs/architecture/ARCHITECTURE.md` — modular structure, future platforms
+5. `docs/architecture/DATABASE_SCHEMA.md` and `docs/architecture/API_CONTRACTS.md`
+6. `docs/engineering/RECOMMENDATION_ENGINE.md` — deterministic eligibility and scoring
+7. `docs/engineering/IMPLEMENTATION_PLAN.md` — executable delivery sequence
+
+Only the M0 foundation is built; any mockup, numbers or sample people appearing in these documents are **illustrative demo data**, not employee-performance findings.
+
+## Product invariants
+- Human approves every assignment/reassignment. The engine only recommends.
+- Skills are user-entered or manager-verified; never asserted from passive surveillance.
+- Capacity is scheduled effort relative to available task hours, NOT an individual productivity or performance score.
+- Core works without an LLM. AI augments parsing/explanation through replaceable adapters.
+- Transparent explanations, tenant isolation, auditability, employee estimate feedback.
+- Responsive, accessible, localization/RTL-ready UI; reusable server API for future clients.
+
+## Licensing
+Recommended starting intent: Apache-2.0, subject to validating dependencies, third-party assets and contributor policies. Do not assume the final LICENSE has been legally approved. A proposed `LICENSE_INTENT.md` is provided; include the official license text before public release.
