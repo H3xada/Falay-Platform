@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- UX-01: every page now works in Arabic (right-to-left) as well as English: Tasks (including Hours left), Team, Settings, sign-in, invitations, workspace setup and the placeholder pages. Saved language and theme are applied before the first paint, so Arabic pages no longer flash left-to-right. Sign-in and invitation pages have their own language switch. Placeholder pages use plain wording instead of backlog task IDs.
 - Workload shows each person's usual working hours (from existing optional working times) and the resulting time for meetings and other duties, as context only. Capacity remains the task-available hours from the schedule, so other duties are never deducted twice (ADR-019). No schema change.
 - Added M1-04c task "Hours left": an optional reported remaining-hours value per task (migration 0005, additive, no backfill) with server-set provenance (who/when). Assignees may update it alongside status. Workload now counts unplanned work as hours left minus plans from the selected week onwards when hours left are reported, otherwise the original estimate rule; a task with hours left but no estimate no longer needs an estimate.
 - Licensed under Apache License 2.0: official LICENSE text (Copyright 2026 Zorvak Labs), NOTICE, `Apache-2.0` in pyproject.toml and all package.json manifests, and a third-party dependency/asset license audit (docs/legal/THIRD_PARTY_LICENSES.md). Replaces LICENSE_INTENT.md.

@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 
 import { Alert, Button, Card, TextField } from "@/components/ui";
 import { getApiClient } from "@/lib/api";
+import { useT } from "@/lib/preferences";
 import { useSession } from "@/lib/session";
 
 function browserTimezone(): string {
@@ -22,6 +23,7 @@ export function CreateWorkspace() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
+  const t = useT();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -43,31 +45,30 @@ export function CreateWorkspace() {
   }
 
   return (
-    <Card title="Create your workspace">
+    <Card title={t("Create your workspace", "أنشئ مساحة عملك")}>
       <p className="muted">
-        A workspace holds your team, its schedules and its tasks. You&apos;ll be its admin and can
-        invite others next.
+        {t("A workspace holds your team, its schedules and its tasks. You will be its admin and can invite others next.", "تضم مساحة العمل فريقك وجداوله ومهامه. ستكون مسؤولها ويمكنك دعوة الآخرين بعد ذلك.")}
       </p>
       <form onSubmit={submit} noValidate className="form">
         {error && <Alert>{error}</Alert>}
         <TextField
-          label="Workspace name"
+          label={t("Workspace name", "اسم مساحة العمل")}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="e.g. Finance Operations"
+          placeholder={t("e.g. Finance Operations", "مثال: العمليات المالية")}
           error={fields.name}
           required
         />
         <TextField
-          label="Timezone"
+          label={t("Timezone", "المنطقة الزمنية")}
           value={timezone}
           onChange={(e) => setTimezone(e.target.value)}
-          hint="Used to define work weeks. IANA name, e.g. Asia/Dubai."
+          hint={t("Used to define work weeks, e.g. Asia/Dubai.", "تُستخدم لتحديد أسابيع العمل، مثل Asia/Dubai.")}
           error={fields.timezone}
           required
         />
         <Button type="submit" busy={busy}>
-          Create workspace
+          {t("Create workspace", "إنشاء مساحة العمل")}
         </Button>
       </form>
     </Card>

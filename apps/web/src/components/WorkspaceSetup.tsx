@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Alert, Button, Card, TextField } from "@/components/ui";
 import { getApiClient } from "@/lib/api";
 import { formatDay, personName } from "@/lib/people";
+import { usePreferences, useT } from "@/lib/preferences";
 import { useSession } from "@/lib/session";
 
 /** Skill directory, holidays and teams. Admins and managers only (the API enforces it too). */
@@ -28,6 +29,8 @@ export function WorkspaceSetup() {
   const [teamManager, setTeamManager] = useState("");
   const [teamToStaff, setTeamToStaff] = useState("");
   const [memberToAdd, setMemberToAdd] = useState("");
+  const t = useT();
+  const { locale } = usePreferences();
 
   useEffect(() => {
     if (!orgId || !canManage) return;
@@ -39,11 +42,11 @@ export function WorkspaceSetup() {
       client.GET("/api/v1/organizations/{org_id}/holidays", path),
       client.GET("/api/v1/organizations/{org_id}/teams", path),
       client.GET("/api/v1/organizations/{org_id}/people", path),
-    ]).then(([s, h, t, p]) => {
+    ]).then(([s, h, tm, p]) => {
       if (cancelled) return;
       setSkills(s.data ?? []);
       setHolidays(h.data ?? []);
-      setTeams(t.data ?? []);
+      setTeams(tm.data ?? []);
       setPeople(p.data ?? []);
     });
     return () => {
@@ -87,7 +90,7 @@ export function WorkspaceSetup() {
   }
 
   async function removeHoliday(h: Holiday) {
-    if (!window.confirm(`Remove the holiday "${h.name}"?`)) return;
+    if (!window.confirm(t(`Remove the holiday "${h.name}"?`, `إزالة العطلة "${h.name}"؟`))) return;
     const { error: e } = await getApiClient().DELETE("/api/v1/organizations/{org_id}/holidays/{holiday_id}", {
       params: { path: { org_id: orgId!, holiday_id: h.id } },
     });
@@ -126,8 +129,8 @@ export function WorkspaceSetup() {
     <div className="stack">
       {error && <Alert>{error}</Alert>}
 
-      <Card title="Skill directory">
-        <p className="muted">Canonical skill names used on profiles and, later, as task requirements.</p>
+      <Card title={t("Skills", "المهارات")}>
+        <p className="muted">{t("The list of skills people can have and tasks can require.", "قائمة المهارات التي يمكن أن يمتلكها الأشخاص وتتطلبها المهام.")}</p>
         {skills.length > 0 && (
           <ul className="chip-list">
             {skills.map((s) => (
@@ -139,65 +142,65 @@ export function WorkspaceSetup() {
           </ul>
         )}
         <form onSubmit={addSkill} className="form form--inline" noValidate>
-          <TextField label="Skill" value={skillName} onChange={(e) => setSkillName(e.target.value)} required />
-          <TextField label="Category" value={skillCategory} onChange={(e) => setSkillCategory(e.target.value)} hint="Optional" />
+          <TextField label={t("Skill", "المهارة")} value={skillName} onChange={(e) => setSkillName(e.target.value)} required />
+          <TextField label={t("Category", "الفئة")} value={skillCategory} onChange={(e) => setSkillCategory(e.target.value)} hint={t("Optional", "اختياري")} />
           <Button type="submit" variant="secondary" disabled={!skillName.trim()}>
-            Add skill
+            {t("Add skill", "إضافة مهارة")}
           </Button>
         </form>
       </Card>
 
-      <Card title="Holidays">
-        <p className="muted">Workspace-wide days off. They remove everyone&apos;s task hours for that day.</p>
+      <Card title={t("Holidays", "العطلات")}>
+        <p className="muted">{t("Days off for everyone. Nobody has task hours on these days.", "أيام إجازة للجميع. لا توجد ساعات مهام لأحد في هذه الأيام.")}</p>
         {holidays.length > 0 && (
           <ul className="entry-list">
             {holidays.map((h) => (
               <li key={h.id} className="entry">
                 <span>
-                  <strong>{formatDay(h.day)}</strong> <span className="muted">· {h.name}</span>
+                  <strong>{formatDay(h.day, locale)}</strong> <span className="muted">· {h.name}</span>
                 </span>
                 <Button variant="quiet" onClick={() => void removeHoliday(h)}>
-                  Remove
+                  {t("Remove", "إزالة")}
                 </Button>
               </li>
             ))}
           </ul>
         )}
         <form onSubmit={addHoliday} className="form form--inline" noValidate>
-          <TextField label="Date" type="date" value={holidayDay} onChange={(e) => setHolidayDay(e.target.value)} required />
-          <TextField label="Name" value={holidayName} onChange={(e) => setHolidayName(e.target.value)} required />
+          <TextField label={t("Date", "التاريخ")} type="date" value={holidayDay} onChange={(e) => setHolidayDay(e.target.value)} required />
+          <TextField label={t("Name", "الاسم")} value={holidayName} onChange={(e) => setHolidayName(e.target.value)} required />
           <Button type="submit" variant="secondary" disabled={!holidayDay || !holidayName.trim()}>
-            Add holiday
+            {t("Add holiday", "إضافة عطلة")}
           </Button>
         </form>
       </Card>
 
-      <Card title="Teams">
-        {teams.length === 0 && <p className="muted">No teams yet.</p>}
+      <Card title={t("Teams", "الفرق")}>
+        {teams.length === 0 && <p className="muted">{t("No teams yet.", "لا توجد فرق بعد.")}</p>}
         <ul className="entry-list">
-          {teams.map((t) => (
-            <li key={t.id} className="entry entry--stacked">
+          {teams.map((team) => (
+            <li key={team.id} className="entry entry--stacked">
               <div>
-                <strong>{t.name}</strong>
+                <strong>{team.name}</strong>
                 <span className="muted">
                   {" "}
-                  · manager:{" "}
-                  {t.manager_membership_id && byId.get(t.manager_membership_id)
-                    ? personName(byId.get(t.manager_membership_id)!)
-                    : "none"}
+                  · {t("manager:", "المدير:")}{" "}
+                  {team.manager_membership_id && byId.get(team.manager_membership_id)
+                    ? personName(byId.get(team.manager_membership_id)!)
+                    : t("none", "لا يوجد")}
                 </span>
               </div>
               <ul className="chip-list">
-                {t.member_ids.map((id) => (
+                {team.member_ids.map((id) => (
                   <li key={id} className="chip">
-                    {byId.get(id) ? personName(byId.get(id)!) : "Unknown"}
+                    {byId.get(id) ? personName(byId.get(id)!) : t("Unknown", "غير معروف")}
                     <button
                       type="button"
                       className="link-button"
-                      aria-label={`Remove from ${t.name}`}
-                      onClick={() => void unstaff(t, id)}
+                      aria-label={t(`Remove from ${team.name}`, `إزالة من ${team.name}`)}
+                      onClick={() => void unstaff(team, id)}
                     >
-                      Remove
+                      {t("Remove", "إزالة")}
                     </button>
                   </li>
                 ))}
@@ -206,11 +209,11 @@ export function WorkspaceSetup() {
           ))}
         </ul>
         <form onSubmit={addTeam} className="form form--inline" noValidate>
-          <TextField label="New team" value={teamName} onChange={(e) => setTeamName(e.target.value)} required />
+          <TextField label={t("New team", "فريق جديد")} value={teamName} onChange={(e) => setTeamName(e.target.value)} required />
           <div className="field">
-            <label htmlFor="team-manager">Manager</label>
+            <label htmlFor="team-manager">{t("Manager", "المدير")}</label>
             <select id="team-manager" value={teamManager} onChange={(e) => setTeamManager(e.target.value)}>
-              <option value="">None</option>
+              <option value="">{t("None", "لا يوجد")}</option>
               {managers.map((p) => (
                 <option key={p.membership_id} value={p.membership_id}>
                   {personName(p)}
@@ -219,26 +222,26 @@ export function WorkspaceSetup() {
             </select>
           </div>
           <Button type="submit" variant="secondary" disabled={!teamName.trim()}>
-            Create team
+            {t("Create team", "إنشاء فريق")}
           </Button>
         </form>
         {teams.length > 0 && (
           <form onSubmit={staff} className="form form--inline" noValidate>
             <div className="field">
-              <label htmlFor="staff-team">Team</label>
+              <label htmlFor="staff-team">{t("Team", "الفريق")}</label>
               <select id="staff-team" value={teamToStaff} onChange={(e) => setTeamToStaff(e.target.value)}>
-                <option value="">Choose…</option>
-                {teams.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
+                <option value="">{t("Choose…", "اختر…")}</option>
+                {teams.map((team) => (
+                  <option key={team.id} value={team.id}>
+                    {team.name}
                   </option>
                 ))}
               </select>
             </div>
             <div className="field">
-              <label htmlFor="staff-person">Person</label>
+              <label htmlFor="staff-person">{t("Person", "الشخص")}</label>
               <select id="staff-person" value={memberToAdd} onChange={(e) => setMemberToAdd(e.target.value)}>
-                <option value="">Choose…</option>
+                <option value="">{t("Choose…", "اختر…")}</option>
                 {people
                   .filter((p) => p.active)
                   .map((p) => (
@@ -249,7 +252,7 @@ export function WorkspaceSetup() {
               </select>
             </div>
             <Button type="submit" variant="secondary" disabled={!teamToStaff || !memberToAdd}>
-              Add to team
+              {t("Add to team", "إضافة إلى الفريق")}
             </Button>
           </form>
         )}

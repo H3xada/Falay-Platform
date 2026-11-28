@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Alert, Button, Card } from "@/components/ui";
 import { getApiClient } from "@/lib/api";
 import { formatDay, formatHours, personName } from "@/lib/people";
+import { usePreferences, useT } from "@/lib/preferences";
 
 /** Manager inbox: pending schedule changes and time-off requests. */
 export function RequestsPanel({
@@ -24,9 +25,13 @@ export function RequestsPanel({
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const byId = new Map(people.map((p) => [p.membership_id, p]));
+  const { locale } = usePreferences();
+  const t = useT();
+  const h = (n: number) => formatHours(n, locale);
+  const day = (iso: string) => formatDay(iso, locale);
   const name = (id: string) => {
     const p = byId.get(id);
-    return p ? personName(p) : "Unknown";
+    return p ? personName(p) : t("Unknown", "غير معروف");
   };
 
   useEffect(() => {
@@ -39,10 +44,10 @@ export function RequestsPanel({
       client.GET("/api/v1/organizations/{org_id}/time-off", {
         params: { path: { org_id: orgId }, query: { status: "pending" } },
       }),
-    ]).then(([s, t]) => {
+    ]).then(([s, off]) => {
       if (cancelled) return;
       setSchedules(s.data ?? []);
-      setTimeOff(t.data ?? []);
+      setTimeOff(off.data ?? []);
     });
     return () => {
       cancelled = true;
@@ -73,44 +78,44 @@ export function RequestsPanel({
 
   const count = schedules.length + timeOff.length;
   return (
-    <Card title={`Requests${count ? ` (${count})` : ""}`}>
+    <Card title={`${t("Requests", "الطلبات")}${count ? ` (${count})` : ""}`}>
       {error && <Alert>{error}</Alert>}
-      {count === 0 && <p className="muted">Nothing waiting for approval.</p>}
+      {count === 0 && <p className="muted">{t("Nothing waiting for approval.", "لا شيء بانتظار الموافقة.")}</p>}
       <ul className="entry-list">
         {schedules.map((r) => (
           <li key={r.id} className="entry">
             <div>
               <strong>{name(r.membership_id)}</strong>
-              <span className="muted"> · new weekly task hours: </span>
-              <span className="tabular">{r.proposed.map((d) => formatHours(d.task_hours)).join(" · ")}</span>
+              <span className="muted"> · {t("new weekly task hours:", "ساعات المهام الأسبوعية الجديدة:")} </span>
+              <span className="tabular">{r.proposed.map((d) => h(d.task_hours)).join(" · ")}</span>
             </div>
             <div className="entry__actions">
               <Button variant="secondary" onClick={() => void decideSchedule(r.id, true)}>
-                Approve
+                {t("Approve", "موافقة")}
               </Button>
               <Button variant="quiet" onClick={() => void decideSchedule(r.id, false)}>
-                Reject
+                {t("Reject", "رفض")}
               </Button>
             </div>
           </li>
         ))}
-        {timeOff.map((t) => (
-          <li key={t.id} className="entry">
+        {timeOff.map((entry) => (
+          <li key={entry.id} className="entry">
             <div>
-              <strong>{name(t.membership_id)}</strong>
+              <strong>{name(entry.membership_id)}</strong>
               <span className="muted">
                 {" "}
-                · time off {formatDay(t.start_date)}
-                {t.end_date !== t.start_date && ` – ${formatDay(t.end_date)}`} ·{" "}
-                {t.hours_per_day ? `${formatHours(t.hours_per_day)}/day` : "full day"}
+                · {t("time off", "إجازة")} {day(entry.start_date)}
+                {entry.end_date !== entry.start_date && ` – ${day(entry.end_date)}`} ·{" "}
+                {entry.hours_per_day ? t(`${h(entry.hours_per_day)}/day`, `${h(entry.hours_per_day)} يومياً`) : t("full day", "يوم كامل")}
               </span>
             </div>
             <div className="entry__actions">
-              <Button variant="secondary" onClick={() => void decideTimeOff(t.id, true)}>
-                Approve
+              <Button variant="secondary" onClick={() => void decideTimeOff(entry.id, true)}>
+                {t("Approve", "موافقة")}
               </Button>
-              <Button variant="quiet" onClick={() => void decideTimeOff(t.id, false)}>
-                Reject
+              <Button variant="quiet" onClick={() => void decideTimeOff(entry.id, false)}>
+                {t("Reject", "رفض")}
               </Button>
             </div>
           </li>

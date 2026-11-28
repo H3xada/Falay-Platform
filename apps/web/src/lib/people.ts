@@ -36,13 +36,14 @@ export function addDays(d: Date, days: number): Date {
   return copy;
 }
 
-export function formatHours(h: number): string {
-  return `${Number.isInteger(h) ? h : h.toFixed(2).replace(/0$/, "")}h`;
+export function formatHours(h: number, locale: "en" | "ar" = "en"): string {
+  const n = Number.isInteger(h) ? String(h) : h.toFixed(2).replace(/0$/, "");
+  return locale === "ar" ? `${n} س` : `${n}h`;
 }
 
-export function formatDay(iso: string): string {
+export function formatDay(iso: string, locale?: string): string {
   const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y ?? 0, (m ?? 1) - 1, d ?? 1).toLocaleDateString(undefined, {
+  return new Date(y ?? 0, (m ?? 1) - 1, d ?? 1).toLocaleDateString(locale, {
     weekday: "short",
     day: "numeric",
     month: "short",

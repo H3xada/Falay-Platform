@@ -2,6 +2,8 @@ import type { Task } from "@zorvak/api-client";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { PreferencesProvider } from "@/lib/preferences";
+
 import { TaskInspector } from "./TaskInspector";
 import { TasksPage } from "./TasksPage";
 
@@ -18,16 +20,26 @@ const task: Task = {
 };
 
 beforeEach(() => {
-  vi.resetAllMocks(); role = "manager";
+  vi.resetAllMocks(); role = "manager"; localStorage.clear();
   GET.mockImplementation(async (path: string) => ({ data: path.endsWith("/tasks") ? [task] : [] }));
 });
 
 describe("Tasks page", () => {
+  it("renders in Arabic with translated statuses and the hours-left field", async () => {
+    localStorage.setItem("falay-locale", "ar");
+    render(<PreferencesProvider><TasksPage /></PreferencesProvider>);
+    expect(screen.getByRole("heading", { name: "المهام" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: /Quarterly report/ }));
+    expect(screen.getByLabelText("الساعات المتبقية")).toBeInTheDocument();
+    expect(screen.getByLabelText("الحالة")).toHaveDisplayValue("لاحقاً");
+    expect(screen.getByRole("button", { name: "حفظ التغييرات" })).toBeInTheDocument();
+  });
+
   it("lists missing estimates and opens the inspector without assignment controls", async () => {
     render(<TasksPage />);
     fireEvent.click(await screen.findByRole("button", { name: /Quarterly report/ }));
     expect(screen.getByLabelText("Title")).toHaveValue("Quarterly report");
-    expect(screen.getByText(/Assignment approvals are not available/)).toBeInTheDocument();
+    expect(screen.getByText(/Assigning tasks to people is not available yet/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^(Assign|Confirm assignment)$/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Unassigned" }));
     await waitFor(() => expect(GET).toHaveBeenCalledWith(expect.stringContaining("/tasks"), expect.objectContaining({

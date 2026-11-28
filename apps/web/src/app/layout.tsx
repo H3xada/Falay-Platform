@@ -40,9 +40,16 @@ export const viewport: Viewport = {
   ],
 };
 
+// Applies saved language/theme before first paint so Arabic pages never flash LTR.
+// Static string, no user input; storage failures fall back to the defaults.
+const PREFERENCES_SCRIPT = `try{var l=localStorage.getItem("falay-locale")==="ar"?"ar":"en",t=localStorage.getItem("falay-theme"),d=document.documentElement;d.lang=l;d.dir=l==="ar"?"rtl":"ltr";if(t==="light"||t==="dark"||t==="system")d.dataset.theme=t}catch(e){}`;
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" dir="ltr" className={`${inter.variable} ${plexArabic.variable}`}>
+    <html lang="en" dir="ltr" className={`${inter.variable} ${plexArabic.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: PREFERENCES_SCRIPT }} />
+      </head>
       <body>
         <PreferencesProvider><SessionProvider>
           <AppShell>{children}</AppShell>

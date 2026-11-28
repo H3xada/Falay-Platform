@@ -5,10 +5,15 @@ export const metadata = { title: "Intelligence" };
 export default function Page() {
   return (
     <PlannedPage
-      title="Intelligence"
-      description="Explainable assignment options that a manager reviews and approves."
-      task="M1-05"
-      summary="Ranked, explainable recommendations — never automatic assignments."
+      title={["Intelligence", "الذكاء"]}
+      description={[
+        "Suggestions for who could take work, explained and approved by a manager.",
+        "اقتراحات لمن يمكنه تولي العمل، مع الشرح، ويعتمدها المدير.",
+      ]}
+      summary={[
+        "Falay will suggest options with clear reasons. Nothing is ever assigned automatically.",
+        "سيقترح فلي خيارات مع أسباب واضحة. لا يُسند أي شيء تلقائياً أبداً.",
+      ]}
     />
   );
 }

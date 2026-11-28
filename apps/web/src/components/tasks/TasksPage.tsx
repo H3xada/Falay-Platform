@@ -4,16 +4,18 @@ import { describeError, type Task, type Skill, type Team, type TaskStatus, type 
 import { useEffect, useRef, useState } from "react";
 
 import { PageHeader } from "@/components/PageHeader";
-import { TaskInspector, statuses, priorities, statusLabel } from "@/components/tasks/TaskInspector";
+import { TaskInspector, statuses, priorities, useTaskLabels } from "@/components/tasks/TaskInspector";
 import { Alert, Button, Card, TextField } from "@/components/ui";
 import { getApiClient } from "@/lib/api";
+import { useT } from "@/lib/preferences";
 import { useSession } from "@/lib/session";
 
 type View = "all" | "mine" | "unassigned" | "estimate_needed";
 
 export function TasksPage() {
   const { workspace } = useSession();
-  if (!workspace) return <><PageHeader title="Tasks" /><Card title="No workspace yet">Create a workspace on the Overview page first.</Card></>;
+  const t = useT();
+  if (!workspace) return <><PageHeader title={t("Tasks", "المهام")} /><Card title={t("No workspace yet", "لا توجد مساحة عمل بعد")}>{t("Create a workspace on the Overview page first.", "أنشئ مساحة عمل من الصفحة الرئيسية أولاً.")}</Card></>;
   return <WorkspaceTasks key={workspace.organization_id + workspace.role} orgId={workspace.organization_id}
     canManage={workspace.role === "admin" || workspace.role === "manager"} />;
 }
@@ -35,6 +37,8 @@ function WorkspaceTasks({ orgId, canManage }: { orgId: string; canManage: boolea
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
+  const t = useT();
+  const label = useTaskLabels();
 
   useEffect(() => {
     let cancelled = false;
@@ -55,12 +59,12 @@ function WorkspaceTasks({ orgId, canManage }: { orgId: string; canManage: boolea
         if (cancelled) return;
         if (!t.data || !s.data || !teams.data) setError(describeError(t.error ?? s.error ?? teams.error).message);
         else { setTasks(t.data); setSkills(s.data); setTeams(teams.data); }
-      } catch { if (!cancelled) setError("Could not load tasks. Check your connection and retry."); }
+      } catch { if (!cancelled) setError(t("Could not load tasks. Check your connection and retry.", "تعذّر تحميل المهام. تحقق من الاتصال وحاول مرة أخرى.")); }
       finally { if (!cancelled) setLoading(false); }
     }
     void load();
     return () => { cancelled = true; };
-  }, [orgId, view, search, status, priority, teamId, sort, offset, revision]);
+  }, [orgId, view, search, status, priority, teamId, sort, offset, revision, t]);
 
   function close() { setSelected(null); listRef.current?.focus(); }
   async function reload() {
@@ -73,43 +77,43 @@ function WorkspaceTasks({ orgId, canManage }: { orgId: string; canManage: boolea
   }
 
   return <>
-    <PageHeader title="Tasks" description="Plan the work. Make room for what matters."
-      actions={canManage && <Button onClick={() => { setSelected("new"); setSuccess(""); }}>New task</Button>} />
+    <PageHeader title={t("Tasks", "المهام")} description={t("Plan the work. Make room for what matters.", "خطّط العمل، وأفسح المجال لما يهم.")}
+      actions={canManage && <Button onClick={() => { setSelected("new"); setSuccess(""); }}>{t("New task", "مهمة جديدة")}</Button>} />
     {success && <Alert tone="success">{success}</Alert>}
-    <div className="task-filters" aria-label="Task filters">
-      <div className="task-segments" role="group" aria-label="Task views">
-        {([...(canManage ? [["all", "All"]] : []), ["mine", "Mine"], ...(canManage ? [["unassigned", "Unassigned"]] : []), ["estimate_needed", "Estimate needed"]] as [View, string][]).map(([value, label]) =>
+    <div className="task-filters" aria-label={t("Task filters", "تصفية المهام")}>
+      <div className="task-segments" role="group" aria-label={t("Task views", "عرض المهام")}>
+        {([...(canManage ? [["all", t("All", "الكل")]] : []), ["mine", t("Mine", "مهامي")], ...(canManage ? [["unassigned", t("Unassigned", "غير مسندة")]] : []), ["estimate_needed", t("Estimate needed", "تحتاج تقديراً")]] as [View, string][]).map(([value, label]) =>
           <button key={value} type="button" aria-pressed={view === value} onClick={() => { setView(value); setOffset(0); }}>{label}</button>)}
       </div>
       <div className="form-row">
-        <TextField label="Search tasks" type="search" value={search} onChange={(e) => { setSearch(e.target.value); setOffset(0); }} />
-        <label className="field">Filter status<select value={status} onChange={(e) => { setStatus(e.target.value as TaskStatus | ""); setOffset(0); }}><option value="">All statuses</option>{statuses.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}</select></label>
-        <label className="field">Filter priority<select value={priority} onChange={(e) => { setPriority(e.target.value as Priority | ""); setOffset(0); }}><option value="">All priorities</option>{priorities.map((p) => <option key={p}>{p}</option>)}</select></label>
-        <label className="field">Filter team<select value={teamId} onChange={(e) => { setTeamId(e.target.value); setOffset(0); }}><option value="">All teams</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-        <label className="field">Sort tasks<select value={sort} onChange={(e) => { setSort(e.target.value as typeof sort); setOffset(0); }}>
-          <option value="due_at">Earliest due date</option><option value="title">Title A–Z</option><option value="effort">Estimated effort (low first)</option><option value="status">Status A–Z</option>
+        <TextField label={t("Search tasks", "ابحث في المهام")} type="search" value={search} onChange={(e) => { setSearch(e.target.value); setOffset(0); }} />
+        <label className="field">{t("Filter status", "تصفية حسب الحالة")}<select value={status} onChange={(e) => { setStatus(e.target.value as TaskStatus | ""); setOffset(0); }}><option value="">{t("All statuses", "كل الحالات")}</option>{statuses.map((s) => <option key={s} value={s}>{label.status(s)}</option>)}</select></label>
+        <label className="field">{t("Filter priority", "تصفية حسب الأولوية")}<select value={priority} onChange={(e) => { setPriority(e.target.value as Priority | ""); setOffset(0); }}><option value="">{t("All priorities", "كل الأولويات")}</option>{priorities.map((p) => <option key={p} value={p}>{label.priority(p)}</option>)}</select></label>
+        <label className="field">{t("Filter team", "تصفية حسب الفريق")}<select value={teamId} onChange={(e) => { setTeamId(e.target.value); setOffset(0); }}><option value="">{t("All teams", "كل الفرق")}</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+        <label className="field">{t("Sort tasks", "الترتيب")}<select value={sort} onChange={(e) => { setSort(e.target.value as typeof sort); setOffset(0); }}>
+          <option value="due_at">{t("Earliest due date", "الأقرب موعداً")}</option><option value="title">{t("Title A–Z", "العنوان أبجدياً")}</option><option value="effort">{t("Estimated effort (low first)", "الجهد المقدّر (الأقل أولاً)")}</option><option value="status">{t("Status A–Z", "الحالة أبجدياً")}</option>
         </select></label>
       </div>
     </div>
-    {error && <Alert>{error} <Button variant="secondary" onClick={() => setRevision((n) => n + 1)}>Retry</Button></Alert>}
+    {error && <Alert>{error} <Button variant="secondary" onClick={() => setRevision((n) => n + 1)}>{t("Retry", "إعادة المحاولة")}</Button></Alert>}
     <div className={selected ? "split" : ""}>
       <div className="split__list" ref={listRef} tabIndex={-1}>
-        <Card title="Planned work">
-          <p className="muted">All hours are estimates. Missing values appear last.</p>
-          {loading ? <p role="status">Loading tasks…</p> : error ? <p>Task list unavailable.</p> : tasks.length === 0 ?
-            <p className="muted">No tasks match this view.{canManage ? " Create a task or adjust your filters." : " Your assigned work will appear here after manager approval becomes available."}</p> :
+        <Card title={t("Planned work", "العمل المخطط")}>
+          <p className="muted">{t("All hours are estimates. Missing values appear last.", "كل الساعات تقديرية. القيم الناقصة تظهر في النهاية.")}</p>
+          {loading ? <p role="status">{t("Loading tasks…", "جارٍ تحميل المهام…")}</p> : error ? <p>{t("Task list unavailable.", "قائمة المهام غير متاحة.")}</p> : tasks.length === 0 ?
+            <p className="muted">{t("No tasks match this view.", "لا توجد مهام في هذا العرض.")}{canManage ? t(" Create a task or adjust your filters.", " أنشئ مهمة أو غيّر التصفية.") : t(" Your assigned work will appear here after manager approval becomes available.", " ستظهر المهام المسندة إليك هنا عند توفر موافقة المدير.")}</p> :
             <ul className="people-list">{tasks.map((task) => <li key={task.id}>
               <button className="person-row task-row" type="button" aria-current={selected !== "new" && selected?.id === task.id ? "true" : undefined}
                 onClick={() => { setSelected(task); setSuccess(""); }}>
                 <span className="person-row__name">{task.title}</span>
-                <span>{statusLabel(task.status ?? "backlog")} · {task.priority}</span>
-                <span className="muted">{task.effort_estimate_hours == null ? "Estimate needed" : `${task.effort_estimate_hours}h estimated`} · {task.assignee_membership_id ? "Assigned" : "Unassigned"}</span>
-                <span className="muted">{task.due_at ? `Due ${new Date(task.due_at).toLocaleString()}` : "No due date"}</span>
+                <span>{label.status(task.status ?? "backlog")} · {label.priority(task.priority ?? "normal")}</span>
+                <span className="muted">{task.effort_estimate_hours == null ? t("Estimate needed", "تحتاج تقديراً") : t(`${task.effort_estimate_hours}h estimated`, `${task.effort_estimate_hours} س مقدّرة`)}{task.remaining_hours != null ? t(` · ${task.remaining_hours}h left`, ` · متبقٍ ${task.remaining_hours} س`) : ""} · {task.assignee_membership_id ? t("Assigned", "مسندة") : t("Unassigned", "غير مسندة")}</span>
+                <span className="muted">{task.due_at ? t(`Due ${new Date(task.due_at).toLocaleString()}`, `الموعد ${new Date(task.due_at).toLocaleString("ar")}`) : t("No due date", "بلا موعد")}</span>
               </button>
             </li>)}</ul>}
           <div className="form-row">
-            <Button variant="quiet" disabled={offset === 0 || loading} onClick={() => setOffset(Math.max(0, offset - 50))}>Previous</Button>
-            <Button variant="quiet" disabled={tasks.length < 50 || loading} onClick={() => setOffset(offset + 50)}>Next</Button>
+            <Button variant="quiet" disabled={offset === 0 || loading} onClick={() => setOffset(Math.max(0, offset - 50))}>{t("Previous", "السابق")}</Button>
+            <Button variant="quiet" disabled={tasks.length < 50 || loading} onClick={() => setOffset(offset + 50)}>{t("Next", "التالي")}</Button>
           </div>
         </Card>
       </div>
@@ -117,7 +121,7 @@ function WorkspaceTasks({ orgId, canManage }: { orgId: string; canManage: boolea
         key={selected === "new" ? "new" : `${selected.id}:${selected.version}`} orgId={orgId}
         task={selected === "new" ? null : selected} canManage={canManage} skills={skills} teams={teams}
         onClose={close} onReload={() => void reload()} onSaved={(task) => {
-          setSelected(task); setSuccess("Task saved."); setRevision((n) => n + 1);
+          setSelected(task); setSuccess(t("Task saved.", "تم حفظ المهمة.")); setRevision((n) => n + 1);
         }} /></div>}
     </div>
   </>;

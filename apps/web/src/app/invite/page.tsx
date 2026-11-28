@@ -8,6 +8,7 @@ import { Suspense, useState, type FormEvent } from "react";
 import { BrandMark } from "@/components/BrandMark";
 import { Alert, Button, TextField } from "@/components/ui";
 import { getApiClient } from "@/lib/api";
+import { usePreferences, useT } from "@/lib/preferences";
 import { useSession } from "@/lib/session";
 
 function AcceptInvitation() {
@@ -19,6 +20,8 @@ function AcceptInvitation() {
   const [error, setError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | undefined>();
   const [joined, setJoined] = useState<string | null>(null);
+  const t = useT();
+  const { locale, setLocale } = usePreferences();
 
   async function accept(event: FormEvent) {
     event.preventDefault();
@@ -47,16 +50,16 @@ function AcceptInvitation() {
   }
 
   if (!token) {
-    return <Alert>This invitation link is incomplete. Ask your admin to send it again.</Alert>;
+    return <Alert>{t("This invitation link is incomplete. Ask your admin to send it again.", "رابط الدعوة غير مكتمل. اطلب من المسؤول إرساله مرة أخرى.")}</Alert>;
   }
 
   if (joined) {
     return (
       <>
-        <h1>You&apos;re in</h1>
-        <Alert tone="success">Your account is ready and you&apos;ve joined {joined}.</Alert>
+        <h1>{t("You're in", "تم الانضمام")}</h1>
+        <Alert tone="success">{t("Your account is ready and you've joined", "حسابك جاهز وانضممت إلى")} <bdi>{joined}</bdi>.</Alert>
         <Link className="btn btn--primary" href="/sign-in">
-          Sign in
+          {t("Sign in", "تسجيل الدخول")}
         </Link>
       </>
     );
@@ -64,36 +67,40 @@ function AcceptInvitation() {
 
   return (
     <>
-      <h1>Join a workspace</h1>
+      <button type="button" className="link-button" lang={locale === "ar" ? "en" : "ar"}
+        onClick={() => setLocale(locale === "ar" ? "en" : "ar")}>
+        {locale === "ar" ? "English" : "العربية"}
+      </button>
+      <h1>{t("Join a workspace", "الانضمام إلى مساحة عمل")}</h1>
       <form onSubmit={accept} noValidate className="form">
         {error && <Alert>{error}</Alert>}
         {status === "signed-in" ? (
           <p className="muted">
-            You&apos;re signed in as <strong>{me?.email}</strong>. The invitation must be for this
-            email address.
+            {t("You're signed in as", "أنت مسجل الدخول باسم")} <strong><bdi>{me?.email}</bdi></strong>.{" "}
+            {t("The invitation must be for this email address.", "يجب أن تكون الدعوة لهذا البريد الإلكتروني.")}
           </p>
         ) : (
           <>
             <p className="muted">
-              Choose a password to create your account. Already have one?{" "}
+              {t("Choose a password to create your account. Already have one?", "اختر كلمة مرور لإنشاء حسابك. لديك حساب بالفعل؟")}{" "}
               <Link href={`/sign-in?next=${encodeURIComponent(`/invite?token=${token}`)}`}>
-                Sign in first
+                {t("Sign in first", "سجّل الدخول أولاً")}
               </Link>
               .
             </p>
             <TextField
-              label="Password"
+              label={t("Password", "كلمة المرور")}
               type="password"
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               error={passwordError}
-              hint="At least 12 characters."
+              hint={t("At least 12 characters.", "12 حرفاً على الأقل.")}
             />
           </>
         )}
         <Button type="submit" busy={busy}>
-          Accept invitation
+          {t("Accept invitation", "قبول الدعوة")}
         </Button>
       </form>
     </>

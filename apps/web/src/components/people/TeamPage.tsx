@@ -9,6 +9,7 @@ import { RequestsPanel } from "@/components/people/RequestsPanel";
 import { Card } from "@/components/ui";
 import { getApiClient } from "@/lib/api";
 import { personName } from "@/lib/people";
+import { useT } from "@/lib/preferences";
 import { useSession } from "@/lib/session";
 
 interface Data {
@@ -19,6 +20,7 @@ interface Data {
 
 export function TeamPage() {
   const { workspace } = useSession();
+  const t = useT();
   const [data, setData] = useState<Data | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -45,9 +47,9 @@ export function TeamPage() {
   if (!workspace || !orgId) {
     return (
       <>
-        <PageHeader title="Team" />
-        <Card title="No workspace yet">
-          <p className="muted">Create a workspace on the Overview page first.</p>
+        <PageHeader title={t("Team", "الفريق")} />
+        <Card title={t("No workspace yet", "لا توجد مساحة عمل بعد")}>
+          <p className="muted">{t("Create a workspace on the Overview page first.", "أنشئ مساحة عمل من الصفحة الرئيسية أولاً.")}</p>
         </Card>
       </>
     );
@@ -64,23 +66,23 @@ export function TeamPage() {
   return (
     <>
       <PageHeader
-        title="Team"
+        title={t("Team", "الفريق")}
         description={
           canManage
-            ? "People, verified skills and the hours they realistically have for tasks."
-            : "Your profile, skills, schedule and time off."
+            ? t("People, verified skills and the hours they realistically have for tasks.", "الأشخاص ومهاراتهم الموثقة والساعات المتاحة لهم فعلياً للمهام.")
+            : t("Your profile, skills, schedule and time off.", "ملفك ومهاراتك وجدولك وإجازاتك.")
         }
       />
       {!data ? (
         <p className="muted" role="status">
-          Loading…
+          {t("Loading…", "جارٍ التحميل…")}
         </p>
       ) : (
         <div className="split">
           {canManage && (
             <div className="stack split__list">
               <RequestsPanel orgId={orgId} people={people} refreshKey={refreshKey} onDecided={changed} />
-              <Card title={`People (${people.length})`}>
+              <Card title={t(`People (${people.length})`, `الأشخاص (${people.length})`)}>
                 <ul className="people-list">
                   {people.map((p) => (
                     <li key={p.membership_id}>
@@ -92,15 +94,15 @@ export function TeamPage() {
                       >
                         <span className="person-row__name">
                           {personName(p)}
-                          {!p.active && <span className="muted"> · deactivated</span>}
+                          {!p.active && <span className="muted"> · {t("deactivated", "معطّل")}</span>}
                         </span>
                         <span className="muted">
                           {[p.job_title, ...p.team_ids.map((id) => teamName.get(id))].filter(Boolean).join(" · ") ||
-                            p.role}
+                            t(p.role, { admin: "مسؤول", manager: "مدير", employee: "موظف" }[p.role] ?? p.role)}
                         </span>
                         <span className="person-row__skills muted">
-                          {p.skills.filter((s) => s.status === "verified").length} verified skill
-                          {p.skills.filter((s) => s.status === "verified").length === 1 ? "" : "s"}
+                          {t(`${p.skills.filter((s) => s.status === "verified").length} verified skill${p.skills.filter((s) => s.status === "verified").length === 1 ? "" : "s"}`,
+                            `مهارات موثقة: ${p.skills.filter((s) => s.status === "verified").length}`)}
                         </span>
                       </button>
                     </li>

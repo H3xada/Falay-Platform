@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
 
 export type Locale = "en" | "ar";
 export type Theme = "system" | "light" | "dark";
@@ -36,6 +36,11 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   return <Context.Provider value={{ locale, theme, setLocale: (v) => save("falay-locale", v), setTheme: (v) => save("falay-theme", v) }}>{children}</Context.Provider>;
 }
 export function usePreferences() { return useContext(Context); }
+/** Inline bilingual copy: `t("Save", "حفظ")`. Keeps each string next to its use. */
+export function useT() {
+  const { locale } = useContext(Context);
+  return useCallback((en: string, ar: string) => (locale === "ar" ? ar : en), [locale]);
+}
 
 export function PreferenceControls() {
   const { locale, theme, setLocale, setTheme } = usePreferences();
