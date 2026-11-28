@@ -88,5 +88,5 @@ Implementation status is described above and in CHANGELOG.md. Examples, mockups 
 - Transparent explanations, tenant isolation, auditability, employee estimate feedback.
 - Required MVP: responsive, accessible Arabic RTL/English LTR and light/dark UI; reusable server API for future clients.
 
-## Licensing
-Recommended starting intent: Apache-2.0, subject to validating dependencies, third-party assets and contributor policies. Do not assume the final LICENSE has been legally approved. A proposed `LICENSE_INTENT.md` is provided; include the official license text before public release.
+## License
+Falay is free and open-source software licensed under the [Apache License 2.0](LICENSE). Copyright 2026 Zorvak Labs; see [NOTICE](NOTICE). The third-party dependency and asset license audit is in [docs/legal/THIRD_PARTY_LICENSES.md](docs/legal/THIRD_PARTY_LICENSES.md). Contributions are accepted under the same license (Apache-2.0, section 5).

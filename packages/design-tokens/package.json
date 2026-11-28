@@ -2,6 +2,7 @@
   "name": "@zorvak/design-tokens",
   "private": true,
   "version": "0.1.0",
+  "license": "Apache-2.0",
   "description": "Zorvak semantic design tokens (light + dark). Source of truth: tokens.json; tokens.css is the web projection.",
   "exports": {
     "./tokens.css": "./tokens.css",

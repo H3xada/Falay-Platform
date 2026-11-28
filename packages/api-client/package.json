@@ -2,6 +2,7 @@
   "name": "@zorvak/api-client",
   "private": true,
   "version": "0.1.0",
+  "license": "Apache-2.0",
   "description": "Typed client generated from the Zorvak v1 OpenAPI contract. Do not hand-edit src/schema.ts.",
   "type": "module",
   "main": "./src/index.ts",
